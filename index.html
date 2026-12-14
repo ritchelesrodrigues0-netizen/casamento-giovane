@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="bloqueado">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0b0a">
+  <meta name="robots" content="noindex">
+  <title>Sistema</title>
+
+  <!-- Fundo escuro antes de qualquer CSS externo carregar: evita flash branco -->
+  <style>html,body{background:#0c0b0a;color:#ebe4d6;margin:0}</style>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Share+Tech+Mono&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main id="app">
+
+    <!-- Tela 1: Carregamento -->
+    <section class="tela" data-tela="carregamento" aria-hidden="true">
+      <div class="conteudo">
+        <p class="texto-sistema" data-texto="carregamento.status"></p>
+        <div class="progresso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progresso-barra"><div class="progresso-preenchido"></div></div>
+          <span class="progresso-numero" aria-hidden="true">0%</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tela 2: Suspense -->
+    <section class="tela" data-tela="suspense" aria-hidden="true">
+      <div class="conteudo">
+        <div class="pontinhos" aria-hidden="true"><span></span><span></span><span></span></div>
+      </div>
+    </section>
+
+    <!-- Tela 3: Primeira mensagem -->
+    <section class="tela" data-tela="mensagem1" aria-hidden="true">
+      <div class="conteudo">
+        <p class="texto-mensagem" data-digitar="mensagem1"></p>
+      </div>
+    </section>
+
+    <!-- Tela 4: Segunda mensagem + botão -->
+    <section class="tela" data-tela="mensagem2" aria-hidden="true">
+      <div class="conteudo">
+        <p class="texto-mensagem" data-digitar="mensagem2"></p>
+        <button type="button" class="botao oculto" data-acao="aceitar" data-texto="botaoAceitar"></button>
+      </div>
+    </section>
+
+    <!-- Tela 5: Cadastro -->
+    <section class="tela" data-tela="cadastro" aria-hidden="true">
+      <div class="conteudo">
+        <h1 class="titulo" data-texto="cadastro.titulo"></h1>
+
+        <form class="formulario" novalidate>
+          <label class="rotulo" for="campo-nome" data-texto="cadastro.rotuloNome"></label>
+          <input
+            id="campo-nome"
+            class="campo"
+            name="nome"
+            type="text"
+            maxlength="40"
+            autocomplete="off"
+            autocapitalize="words"
+            autocorrect="off"
+            spellcheck="false"
+            enterkeyhint="done"
+            aria-describedby="erro-nome">
+          <p id="erro-nome" class="erro" aria-live="polite"></p>
+          <button type="submit" class="botao" data-texto="cadastro.botao"></button>
+        </form>
+
+        <p class="texto-mensagem sucesso" hidden></p>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="aviso-girar" aria-hidden="true">
+    <p class="texto-sistema" data-texto="avisoGirar"></p>
+  </div>
+
+  <script src="js/textos.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

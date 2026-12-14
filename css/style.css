@@ -1,0 +1,364 @@
+/* =========================================================
+   Sistema visual — use só estas variáveis no resto do CSS
+   ========================================================= */
+:root {
+  /* Cores */
+  --cor-fundo: #0c0b0a;          /* quase preto, levemente quente */
+  --cor-texto: #ebe4d6;          /* claro e quente (contraste ~15:1) */
+  --cor-texto-suave: #a69d8c;    /* texto secundário (contraste ~7:1) */
+  --cor-dourado: #c9a54c;        /* destaque e ação (contraste ~8.6:1) */
+  --cor-dourado-escuro: #a8873a; /* botão pressionado */
+  --cor-vermelho: #7a1c1a;       /* detalhes (linhas, trilhos) */
+  --cor-vermelho-texto: #d4564c; /* erro: vermelho legível (contraste ~4.8:1) */
+  --cor-linha: #2a2622;          /* bordas discretas */
+
+  /* Tipografia */
+  --fonte-titulo: "Cinzel", "Times New Roman", serif;
+  --fonte-sistema: "Share Tech Mono", "Courier New", monospace;
+  --fs-pequeno: clamp(0.875rem, 3.6vw, 1rem);
+  --fs-texto: clamp(1.1rem, 4.5vw, 1.5rem);
+  --fs-titulo: clamp(1.5rem, 7vw, 2rem);
+  --fs-campo: 1.125rem;          /* >= 16px: evita zoom no iOS */
+  --fs-botao: 1rem;
+
+  /* Espaçamento (escala fixa) */
+  --esp-1: 4px;
+  --esp-2: 8px;
+  --esp-3: 16px;
+  --esp-4: 24px;
+  --esp-5: 40px;
+  --esp-6: 64px;
+
+  /* Forma e movimento */
+  --raio: 2px;
+  --altura-toque: 48px;
+  --largura-coluna: 480px;
+  --dur-fade: 700ms;
+  --dur-rapida: 150ms;
+
+  /* Área visível (atualizada pelo JS com visualViewport) */
+  --vv-altura: 100dvh;
+  --vv-topo: 0px;
+}
+
+/* =========================================================
+   Base
+   ========================================================= */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font-family: var(--fonte-sistema);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Telas 1 a 4: sem scroll nem "elástico" */
+html.bloqueado,
+html.bloqueado body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+p { margin: 0; }
+
+[hidden] { display: none !important; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* =========================================================
+   Telas
+   ========================================================= */
+.tela {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--vv-topo);
+  height: 100vh;                 /* fallback para navegadores antigos */
+  height: var(--vv-altura);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--dur-fade) ease, visibility 0s linear var(--dur-fade);
+}
+
+.tela.ativa {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--dur-fade) ease, visibility 0s;
+}
+
+.conteudo {
+  width: 100%;
+  max-width: var(--largura-coluna);
+  padding: var(--esp-4);
+  padding-left: max(var(--esp-4), env(safe-area-inset-left));
+  padding-right: max(var(--esp-4), env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-5);
+  text-align: center;
+}
+
+/* =========================================================
+   Textos
+   ========================================================= */
+.texto-sistema {
+  font-family: var(--fonte-sistema);
+  font-size: var(--fs-pequeno);
+  color: var(--cor-texto-suave);
+  letter-spacing: 0.04em;
+}
+
+.texto-mensagem {
+  font-family: var(--fonte-sistema);
+  font-size: var(--fs-texto);
+  line-height: 1.6;
+  max-width: 32ch;
+  text-align: left;
+}
+
+.titulo {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-weight: 600;
+  font-size: var(--fs-titulo);
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  color: var(--cor-dourado);
+  padding-bottom: var(--esp-3);
+  border-bottom: 1px solid var(--cor-vermelho);
+}
+
+/* Digitação: o resto do texto fica invisível no lugar certo,
+   assim as linhas não "pulam" enquanto as letras aparecem. */
+.digitado { color: var(--cor-texto); }
+.resto { color: transparent; }
+
+.cursor {
+  display: inline-block;
+  position: relative;
+  width: 0;
+}
+.cursor::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  bottom: -0.15em;
+  width: 0.55em;
+  height: 1.1em;
+  background: var(--cor-dourado);
+  animation: piscar 1s steps(1) infinite;
+}
+
+/* Revelação simples (movimento reduzido e textos sem digitação) */
+.revelar { animation: aparecer var(--dur-fade) ease both; }
+
+/* =========================================================
+   Tela 1: progresso
+   ========================================================= */
+.progresso {
+  width: 100%;
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.progresso-barra {
+  width: 100%;
+  height: 2px;
+  background: var(--cor-linha);
+  overflow: hidden;
+}
+
+.progresso-preenchido {
+  height: 100%;
+  width: 100%;
+  background: var(--cor-dourado);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+.progresso-numero {
+  font-size: var(--fs-pequeno);
+  color: var(--cor-dourado);
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================
+   Tela 2: três pontinhos
+   ========================================================= */
+.pontinhos {
+  display: flex;
+  gap: var(--esp-3);
+}
+.pontinhos span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--cor-dourado);
+  animation: piscar-suave 1.2s ease-in-out infinite;
+}
+.pontinhos span:nth-child(2) { animation-delay: 0.2s; }
+.pontinhos span:nth-child(3) { animation-delay: 0.4s; }
+
+/* =========================================================
+   Botão (único estilo) e campo (único estilo)
+   ========================================================= */
+.botao {
+  appearance: none;
+  width: 100%;
+  max-width: 320px;
+  min-height: var(--altura-toque);
+  padding: var(--esp-3) var(--esp-4);
+  border: 1px solid var(--cor-dourado);
+  border-radius: var(--raio);
+  background: var(--cor-dourado);
+  color: var(--cor-fundo);
+  font-family: var(--fonte-titulo);
+  font-weight: 600;
+  font-size: var(--fs-botao);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--dur-rapida) ease,
+              transform var(--dur-rapida) ease,
+              opacity var(--dur-fade) ease,
+              visibility 0s;
+}
+.botao:active {
+  background: var(--cor-dourado-escuro);
+  transform: scale(0.98);
+}
+
+.botao.oculto {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--dur-fade) ease, visibility 0s linear var(--dur-fade);
+}
+
+.formulario {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--esp-2);
+  text-align: left;
+}
+.formulario .botao { margin-top: var(--esp-3); }
+
+.rotulo {
+  font-size: var(--fs-pequeno);
+  color: var(--cor-texto-suave);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.campo {
+  width: 100%;
+  min-height: var(--altura-toque);
+  padding: var(--esp-2) var(--esp-3);
+  border: 1px solid var(--cor-linha);
+  border-bottom-color: var(--cor-dourado);
+  border-radius: var(--raio);
+  background: transparent;
+  color: var(--cor-texto);
+  font-family: var(--fonte-sistema);
+  font-size: var(--fs-campo);
+  caret-color: var(--cor-dourado);
+}
+.campo[aria-invalid="true"] { border-bottom-color: var(--cor-vermelho-texto); }
+
+.erro {
+  min-height: 1.4em;             /* reserva o espaço: nada pula quando o erro aparece */
+  font-size: var(--fs-pequeno);
+  color: var(--cor-vermelho-texto);
+}
+
+/* Foco visível (teclado e toque) */
+.botao:focus-visible,
+.campo:focus-visible {
+  outline: 2px solid var(--cor-dourado);
+  outline-offset: 3px;
+}
+.campo:focus { outline: 2px solid var(--cor-dourado); outline-offset: 3px; }
+
+/* Teclado aberto na Tela 5: título menor, espaços menores */
+html.teclado-aberto [data-tela="cadastro"] .conteudo { gap: var(--esp-3); padding-top: var(--esp-3); padding-bottom: var(--esp-3); }
+html.teclado-aberto [data-tela="cadastro"] .titulo { font-size: var(--fs-texto); padding-bottom: var(--esp-2); }
+[data-tela="cadastro"] { overflow-y: auto; }
+
+/* =========================================================
+   Aviso de paisagem (celular deitado)
+   ========================================================= */
+.aviso-girar { display: none; }
+
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  html:not(.teclado-aberto) .aviso-girar {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--esp-4);
+    background: var(--cor-fundo);
+  }
+}
+
+/* =========================================================
+   Telas maiores: mesma coluna, só mais respiro
+   ========================================================= */
+@media (min-width: 768px) {
+  .conteudo { gap: var(--esp-6); }
+  .botao:hover { background: var(--cor-dourado-escuro); }
+}
+
+/* =========================================================
+   Animações
+   ========================================================= */
+@keyframes piscar {
+  0%, 50% { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
+}
+@keyframes piscar-suave {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 1; }
+}
+@keyframes aparecer {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Movimento reduzido: sem piscar, fades curtos */
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fade: 300ms; }
+  .pontinhos span { animation: none; opacity: 0.7; }
+  .cursor::after { animation: none; }
+  .botao:active { transform: none; }
+}
