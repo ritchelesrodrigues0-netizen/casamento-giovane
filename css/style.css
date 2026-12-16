@@ -11,6 +11,7 @@
   --cor-vermelho: #7a1c1a;       /* detalhes (linhas, trilhos) */
   --cor-vermelho-texto: #d4564c; /* erro: vermelho legível (contraste ~4.8:1) */
   --cor-linha: #2a2622;          /* bordas discretas */
+  --cor-alerta: #c0392f;         /* cronômetro nos minutos finais (texto grande, contraste ~3.6:1) */
 
   /* Tipografia */
   --fonte-titulo: "Cinzel", "Times New Roman", serif;
@@ -20,6 +21,7 @@
   --fs-titulo: clamp(1.5rem, 7vw, 2rem);
   --fs-campo: 1.125rem;          /* >= 16px: evita zoom no iOS */
   --fs-botao: 1rem;
+  --fs-tempo: clamp(2.25rem, 12vw, 3.5rem);
 
   /* Espaçamento (escala fixa) */
   --esp-1: 4px;
@@ -35,6 +37,9 @@
   --largura-coluna: 480px;
   --dur-fade: 700ms;
   --dur-rapida: 150ms;
+  --dur-areia: 900ms;            /* fio de areia caindo */
+  --dur-pulso: 2400ms;           /* pulso do alerta final */
+  --altura-ampulheta: min(40dvh, 280px);
 
   /* Área visível (atualizada pelo JS com visualViewport) */
   --vv-altura: 100dvh;
@@ -314,6 +319,68 @@ html.teclado-aberto [data-tela="cadastro"] .titulo { font-size: var(--fs-texto);
 [data-tela="cadastro"] { overflow-y: auto; }
 
 /* =========================================================
+   Telas 6 a 12
+   ========================================================= */
+.titulo-pequeno {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-weight: 600;
+  font-size: var(--fs-pequeno);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cor-dourado);
+}
+
+/* Texto com mais de uma linha (Tela 11) */
+.texto-linhas { white-space: pre-line; }
+
+/* Tela 10: ampulheta + cronômetro (tudo cabe em 100dvh) */
+.tela-desafio .conteudo { gap: var(--esp-4); }
+.tela-desafio .texto-mensagem { text-align: center; }
+
+.ampulheta {
+  display: block;
+  height: 40vh;                  /* fallback */
+  height: var(--altura-ampulheta);
+  width: auto;
+  overflow: visible;
+  transform-origin: center;
+}
+.ampulheta .vidro {
+  fill: none;
+  stroke: var(--cor-dourado);
+  stroke-width: 1.5;
+}
+.ampulheta .moldura {
+  stroke: var(--cor-dourado);
+  stroke-width: 2;
+}
+.ampulheta .areia { fill: var(--cor-dourado); }
+.ampulheta .fio {
+  stroke: var(--cor-dourado);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  animation: areia-caindo var(--dur-areia) linear infinite;
+}
+.ampulheta.parada .fio { display: none; }
+
+.tempo-numeros {
+  font-family: var(--fonte-sistema);
+  font-size: var(--fs-tempo);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--cor-texto);
+  transition: color var(--dur-fade) ease;
+}
+
+/* Alerta final: números em vermelho e ampulheta pulsando de leve */
+.tela-desafio.alerta .tempo-numeros { color: var(--cor-alerta); }
+.tela-desafio.alerta .ampulheta:not(.parada) {
+  animation: pulsar var(--dur-pulso) ease-in-out infinite;
+}
+
+/* =========================================================
    Aviso de paisagem (celular deitado)
    ========================================================= */
 .aviso-girar { display: none; }
@@ -350,6 +417,13 @@ html.teclado-aberto [data-tela="cadastro"] .titulo { font-size: var(--fs-texto);
   0%, 100% { opacity: 0.2; }
   50% { opacity: 1; }
 }
+@keyframes areia-caindo {
+  to { stroke-dashoffset: -10; }
+}
+@keyframes pulsar {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
 @keyframes aparecer {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -360,5 +434,6 @@ html.teclado-aberto [data-tela="cadastro"] .titulo { font-size: var(--fs-texto);
   :root { --dur-fade: 300ms; }
   .pontinhos span { animation: none; opacity: 0.7; }
   .cursor::after { animation: none; }
+  .tela-desafio.alerta .ampulheta:not(.parada) { animation: none; }
   .botao:active { transform: none; }
 }

@@ -15,14 +15,28 @@
   // ---------------------------------------------------------
   // Configuração: ordem das telas e tempos (em milissegundos)
   // ---------------------------------------------------------
+  // Modo de teste pela URL: ?teste=1 (cronômetro curto) e ?reset=1 (apaga o progresso)
+  const parametros = new URLSearchParams(window.location.search);
+  const MODO_TESTE = parametros.get("teste") === "1";
+  const MINUTO = 60 * 1000;
+
   const CONFIG = {
-    sequencia: ["carregamento", "suspense", "mensagem1", "mensagem2", "cadastro"],
+    sequencia: [
+      "carregamento", "suspense", "mensagem1", "mensagem2", "cadastro",
+      "aviso", "regra1", "regra2", "regra3", "desafio1", "tempoEsgotado", "aguarde",
+    ],
+    // Primeiro desafio: duração total e início do alerta final
+    duracaoDesafio1: MODO_TESTE ? 2 * MINUTO : 90 * MINUTO,
+    alertaFinal: MODO_TESTE ? 0.5 * MINUTO : 10 * MINUTO,
+    chaveProgresso: MODO_TESTE ? "pedido-progresso-teste" : "pedido-progresso",
     tempos: {
       carregamento: 3500,       // duração mínima da barra de 0% a 100%
       pausaApos100: 500,        // fica em 100% um instante antes de avançar
       suspense: 2600,           // três pontinhos
       pausaAposMensagem1: 2500, // depois que a mensagem 1 termina
-      pausaAntesBotao: 500,     // depois que a mensagem 2 termina
+      pausaAntesBotao: 500,     // depois que um texto termina e antes do botão aparecer
+      pausaAposRegistro: 3000,  // depois de "Tributo ... registrado"
+      pausaTempoZerado: 2000,   // ampulheta parada em 00:00:00 antes da Tela 11
       esperaFontes: 1500,       // máximo para esperar as fontes antes de começar
     },
     digitacao: {
@@ -37,6 +51,8 @@
   const estado = {
     telaAtual: null,
     nome: null,
+    termino: null,     // horário (ms) em que o primeiro desafio acaba
+    retomando: false,  // true quando a página foi reaberta no meio do fluxo
   };
   window.estado = estado;
 
@@ -63,6 +79,137 @@
       if (typeof texto === "string") el.textContent = texto;
     });
   }
+
+  function comNome(texto) {
+    return texto.replace(/\{nome\}/g, estado.nome || "");
+  }
+
+  // ---------------------------------------------------------
+  // Progresso salvo (localStorage). Se falhar (ex.: modo anônimo),
+  // tudo continua funcionando só na sessão atual.
+  // ---------------------------------------------------------
+  const progresso = {
+    ler() {
+      try {
+        const bruto = localStorage.getItem(CONFIG.chaveProgresso);
+        return bruto ? JSON.parse(bruto) : null;
+      } catch (e) {
+        return null;
+      }
+    },
+    salvar(etapa) {
+      try {
+        localStorage.setItem(
+          CONFIG.chaveProgresso,
+          JSON.stringify({ etapa: etapa, nome: estado.nome, termino: estado.termino })
+        );
+      } catch (e) { /* sem armazenamento: segue só nesta sessão */ }
+    },
+    apagar() {
+      try {
+        localStorage.removeItem("pedido-progresso");
+        localStorage.removeItem("pedido-progresso-teste");
+      } catch (e) { /* nada a apagar */ }
+    },
+  };
+
+  // ---------------------------------------------------------
+  // Manter a tela ligada na Tela 10 (extra: a precisão não depende disso)
+  // ---------------------------------------------------------
+  const telaLigada = {
+    trava: null,
+    ativo: false,
+    async pedir() {
+      this.ativo = true;
+      if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+      try {
+        this.trava = await navigator.wakeLock.request("screen");
+      } catch (e) { /* não suportado ou negado: ignora */ }
+    },
+    soltar() {
+      this.ativo = false;
+      if (this.trava) this.trava.release().catch(() => {});
+      this.trava = null;
+    },
+  };
+
+  // ---------------------------------------------------------
+  // Cronômetro do primeiro desafio.
+  // O tempo restante é SEMPRE (termino - agora): bloquear o celular,
+  // trocar de app ou recarregar a página não atrasa nada.
+  // ---------------------------------------------------------
+  const cronometro = {
+    intervalo: null,
+    aoTerminar: null,
+    ultimoTexto: "",
+
+    iniciar(aoTerminar) {
+      this.aoTerminar = aoTerminar;
+      this.parar();
+      this.atualizar();
+      if (estado.termino - Date.now() > 0) {
+        this.intervalo = setInterval(() => this.atualizar(), 250);
+      }
+    },
+
+    parar() {
+      clearInterval(this.intervalo);
+      this.intervalo = null;
+    },
+
+    atualizar() {
+      if (!estado.termino) return;
+      const restante = Math.max(0, estado.termino - Date.now());
+      desenharDesafio1(restante);
+      if (restante === 0 && this.aoTerminar) {
+        const fim = this.aoTerminar;
+        this.aoTerminar = null;
+        this.parar();
+        fim();
+      }
+    },
+  };
+
+  function formatarTempo(ms) {
+    const total = Math.ceil(ms / 1000);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    return [h, m, s].map((n) => String(n).padStart(2, "0")).join(":");
+  }
+
+  function desenharDesafio1(restante) {
+    const tela = secao("desafio1");
+    const decorrido = 1 - restante / CONFIG.duracaoDesafio1;
+    const p = Math.min(1, Math.max(0, decorrido));
+
+    // Areia: em cima baixa de y=26 até o gargalo (y=80); embaixo sobe de y=146 até y=100
+    const yCima = 26 + p * 54;
+    const yBaixo = 146 - p * 46;
+    const cima = tela.querySelector(".areia-cima");
+    const baixo = tela.querySelector(".areia-baixo");
+    cima.setAttribute("y", yCima.toFixed(2));
+    cima.setAttribute("height", (80 - yCima).toFixed(2));
+    baixo.setAttribute("y", yBaixo.toFixed(2));
+    baixo.setAttribute("height", (146 - yBaixo).toFixed(2));
+    tela.querySelector(".fio").setAttribute("y2", yBaixo.toFixed(2));
+
+    tela.querySelector(".ampulheta").classList.toggle("parada", restante === 0);
+    tela.classList.toggle("alerta", restante <= CONFIG.alertaFinal);
+
+    const texto = formatarTempo(restante);
+    if (texto !== cronometro.ultimoTexto) {
+      cronometro.ultimoTexto = texto;
+      tela.querySelector(".tempo-numeros").textContent = texto;
+    }
+  }
+
+  // Ao voltar para a página: recalcula o tempo e pede a tela ligada de novo
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    cronometro.atualizar();
+    if (telaLigada.ativo) telaLigada.pedir();
+  });
 
   // ---------------------------------------------------------
   // Efeito máquina de escrever (reutilizável, retorna Promise)
@@ -184,6 +331,32 @@
   // Definição de cada tela
   // bloquearScroll: true por padrão; entrar(secao) roda ao exibir.
   // ---------------------------------------------------------
+  // Tela com um texto digitado e um botão que aparece no final.
+  // obterTexto: função que devolve o texto; aoTocar: roda antes de avançar.
+  function telaTextoComBotao(obterTexto, aoTocar) {
+    return {
+      async entrar(tela) {
+        const botao = tela.querySelector('[data-acao="continuar"]');
+        await digitar(tela.querySelector("[data-digitar]"), obterTexto());
+        await esperar(CONFIG.tempos.pausaAntesBotao);
+        botao.classList.remove("oculto");
+        botao.addEventListener(
+          "click",
+          () => {
+            if (aoTocar) aoTocar();
+            proximaTela();
+          },
+          { once: true }
+        );
+      },
+    };
+  }
+
+  function iniciarDesafio1() {
+    estado.termino = Date.now() + CONFIG.duracaoDesafio1;
+    progresso.salvar("desafio1");
+  }
+
   const TELAS = {
     carregamento: {
       entrar(tela) {
@@ -287,9 +460,47 @@
           campo.blur(); // fecha o teclado
           form.hidden = true;
           sucesso.hidden = false;
-          await digitar(sucesso, TEXTOS.cadastro.sucesso.replace("{nome}", nome));
+          await digitar(sucesso, comNome(TEXTOS.cadastro.sucesso));
+          await esperar(CONFIG.tempos.pausaAposRegistro);
+          await proximaTela();
         });
       },
+    },
+
+    aviso: telaTextoComBotao(() => comNome(TEXTOS.aviso.texto)),
+    regra1: telaTextoComBotao(() => TEXTOS.regra1.texto),
+    regra2: telaTextoComBotao(() => TEXTOS.regra2.texto),
+    regra3: telaTextoComBotao(() => TEXTOS.regra3.texto, iniciarDesafio1),
+
+    desafio1: {
+      async entrar(tela) {
+        const ordem = tela.querySelector("[data-digitar]");
+        telaLigada.pedir();
+        cronometro.iniciar(async () => {
+          telaLigada.soltar();
+          progresso.salvar("tempoEsgotado");
+          await esperar(CONFIG.tempos.pausaTempoZerado);
+          await proximaTela();
+        });
+
+        if (estado.retomando) {
+          // Reabriu a página: mostra a ordem direto, sem digitar de novo
+          ordem.textContent = TEXTOS.desafio1.ordem;
+          ordem.classList.add("revelar");
+        } else {
+          await digitar(ordem, TEXTOS.desafio1.ordem);
+        }
+      },
+    },
+
+    tempoEsgotado: telaTextoComBotao(
+      () => TEXTOS.tempoEsgotado.linhas.join("\n"),
+      () => progresso.salvar("aguarde")
+    ),
+
+    // Provisória: trocar quando o próximo desafio for definido
+    aguarde: {
+      entrar() {},
     },
   };
 
@@ -337,7 +548,32 @@
       await Promise.race([fontes, esperar(CONFIG.tempos.esperaFontes)]);
     }
 
-    irParaTela(CONFIG.sequencia[0]);
+    irParaTela(telaInicial());
+  }
+
+  // Decide onde começar: do início ou retomando o progresso salvo
+  function telaInicial() {
+    if (parametros.has("reset")) {
+      progresso.apagar();
+      parametros.delete("reset");
+      const busca = parametros.toString();
+      history.replaceState(null, "", window.location.pathname + (busca ? "?" + busca : ""));
+      return CONFIG.sequencia[0];
+    }
+
+    const salvo = progresso.ler();
+    if (!salvo || !salvo.etapa) return CONFIG.sequencia[0];
+
+    estado.nome = salvo.nome || null;
+    estado.termino = typeof salvo.termino === "number" ? salvo.termino : null;
+    estado.retomando = true;
+
+    if (salvo.etapa === "desafio1" && estado.termino) {
+      return estado.termino > Date.now() ? "desafio1" : "tempoEsgotado";
+    }
+    if (salvo.etapa === "tempoEsgotado") return "tempoEsgotado";
+    if (salvo.etapa === "aguarde") return "aguarde";
+    return CONFIG.sequencia[0];
   }
 
   window.irParaTela = irParaTela;

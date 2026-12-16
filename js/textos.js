@@ -26,5 +26,47 @@ window.TEXTOS = {
     sucesso: "Tributo {nome} registrado. Aguarde novas instruções...",
   },
 
+  // Tela 6 ({nome} vira o nome digitado)
+  aviso: {
+    texto:
+      "Atenção, {nome}. Obedeça às regras e você seguirá para as próximas etapas. Quebre as regras e você vira alvo.",
+    botao: "Ver as regras",
+  },
+
+  // Telas 7, 8 e 9 (uma regra por tela)
+  regra1: {
+    titulo: "Regra 1",
+    texto: "Obedeça às ordens que serão enviadas.",
+    botao: "Continuar",
+  },
+  regra2: {
+    titulo: "Regra 2",
+    texto: "Cumpra os desafios e continuará a sua jornada.",
+    botao: "Continuar",
+  },
+  regra3: {
+    titulo: "Regra 3",
+    texto: "Cumpra tudo dentro do limite de tempo.",
+    botao: "Iniciar o primeiro desafio",
+  },
+
+  // Tela 10 (a duração real fica em CONFIG.duracaoDesafio1, no app.js)
+  desafio1: {
+    titulo: "Primeiro desafio",
+    ordem: "Você tem 1 hora e 30 minutos para se arrumar.",
+    rotuloTempo: "Tempo restante",
+  },
+
+  // Tela 11 (cada item da lista vira uma linha)
+  tempoEsgotado: {
+    linhas: ["O tempo acabou.", "Um carro está à sua espera lá fora."],
+    botao: "Próximo desafio",
+  },
+
+  // Tela 12 (provisória, até o próximo desafio ser definido)
+  aguarde: {
+    texto: "Aguarde novas instruções...",
+  },
+
   avisoGirar: "Gire o celular para a vertical.",
 };

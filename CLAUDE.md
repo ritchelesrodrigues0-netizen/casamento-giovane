@@ -5,7 +5,7 @@ Site para um cliente (Giovane) usar no pedido de casamento da namorada.
 Ela vai receber um **link ou QR code** e abrir pelo **celular**.
 A ideia é criar uma experiência de suspense: ela fica curiosa e um pouco tensa, sem imaginar o que a espera no final.
 
-**Esta é a versão 1.** Vai só até o cadastro do nome. Outras telas (provas, pedido final etc.) serão adicionadas depois, então o código deve ser fácil de estender.
+**Versão atual: telas 1 a 12.** Vai até o primeiro desafio (cronômetro de 1h30) e uma tela provisória. Outras telas (próximos desafios, pedido final etc.) serão adicionadas depois, então o código deve ser fácil de estender.
 
 ## Stack
 - Site estático: **HTML + CSS + JavaScript puro** (sem framework)
@@ -21,7 +21,7 @@ A ideia é criar uma experiência de suspense: ela fica curiosa e um pouco tensa
 - **Todos os textos devem ficar em `js/textos.js`**, para o cliente pedir mudanças de frase sem mexer na lógica.
 - Cada tela deve ser um bloco independente (ex.: `<section data-tela="...">`) controlado por uma função tipo `irParaTela(nome)`, para facilitar adicionar novas telas depois.
 
-## Fluxo de telas (versão 1)
+## Fluxo de telas
 
 ### Tela 1: Carregamento
 - Fundo preto, sem mais nada além do efeito.
@@ -50,6 +50,45 @@ A ideia é criar uma experiência de suspense: ela fica curiosa e um pouco tensa
 - Botão: **[ Confirmar ]**
 - Ao confirmar, mostrar: *"Tributo [nome] registrado. Aguarde novas instruções..."*
 - Guardar o nome numa variável (ex.: `estado.nome`) para usar nas próximas telas.
+
+### Tela 6: Aviso
+- Aparece ~3 s depois da confirmação do registro.
+- Digitação, usando `estado.nome`:
+  > "Atenção, [nome]. Obedeça às regras e você seguirá para as próximas etapas. Quebre as regras e você vira alvo."
+- Ao terminar, aparece o botão **[ Ver as regras ]**.
+
+### Telas 7, 8 e 9: Regras (uma por tela, nunca em lista)
+- Título pequeno ("Regra 1", "Regra 2", "Regra 3") + texto com digitação. O botão aparece quando o texto termina.
+  1. "Obedeça às ordens que serão enviadas." → **[ Continuar ]**
+  2. "Cumpra os desafios e continuará a sua jornada." → **[ Continuar ]**
+  3. "Cumpra tudo dentro do limite de tempo." → **[ Iniciar o primeiro desafio ]** (o cronômetro começa neste toque)
+
+### Tela 10: Primeiro desafio
+- Título "Primeiro desafio" e a ordem "Você tem 1 hora e 30 minutos para se arrumar."
+- Ampulheta em SVG + CSS (sem imagem/biblioteca), contorno fino e areia dourados. A areia é calculada pelo tempo decorrido; um fio de areia cai no meio enquanto o tempo corre.
+- Tempo restante `HH:MM:SS` em fonte monoespaçada grande.
+- Últimos 10 minutos: números em `--cor-alerta` e a ampulheta pulsa de leve (1 → 1.03). Com `prefers-reduced-motion`, só muda a cor.
+- A ampulheta é o único elemento ilustrativo do site.
+
+### Tela 11: Tempo esgotado
+- Ao zerar, a ampulheta para (toda a areia embaixo) e, em seguida: "O tempo acabou." / "Um carro está à sua espera lá fora."
+- Botão **[ Próximo desafio ]**.
+
+### Tela 12: Provisória
+- "Aguarde novas instruções..." com os três pontinhos. Espaço reservado para o próximo desafio: substituir quando for definido.
+
+## Cronômetro persistente (requisito crítico)
+- Ao tocar em "Iniciar o primeiro desafio", salvar no `localStorage` o horário de término (`Date.now() + duração`), o nome e a etapa.
+- Tempo restante = `termino - Date.now()`. Nunca usar contador que diminui por `setInterval` (o navegador pausa timers com a tela apagada).
+- A tela é redesenhada por um intervalo curto e recalculada no `visibilitychange`.
+- Ao abrir o site: cronômetro em andamento → Tela 10 com o tempo certo; tempo esgotado → Tela 11; já na tela provisória → Tela 12; nada salvo → início.
+- Screen Wake Lock na Tela 10 (pedido de novo no `visibilitychange`), ignorado sem erro se não houver suporte. A precisão não depende disso.
+- Se o `localStorage` falhar (modo anônimo), o cronômetro funciona na sessão atual.
+
+## Modo de teste
+- `?teste=1`: cronômetro de 2 minutos, alerta nos últimos 30 segundos (progresso salvo numa chave separada).
+- `?reset=1`: apaga o progresso salvo e volta ao início (pode combinar: `?teste=1&reset=1`).
+- Duração e alerta ficam em `CONFIG.duracaoDesafio1` e `CONFIG.alertaFinal` (em `js/app.js`).
 
 ## Identidade visual
 - Paleta: **preto** (fundo), **dourado** (destaques/botões), **vermelho escuro** (detalhes).
@@ -88,4 +127,4 @@ O site deve ser pensado **primeiro para celular**. Telas maiores são ajuste sec
 - Testar também num celular real, abrindo pelo **QR code**.
 
 ## Próximas etapas (ainda não implementar)
-Haverá mais telas depois, definidas com o cliente. Manter o código organizado para adicionar telas novas sem reescrever o que já existe.
+Próximos desafios (substituindo a Tela 12) e o pedido final, ainda a definir com o cliente. Manter o código organizado para adicionar telas novas sem reescrever o que já existe.

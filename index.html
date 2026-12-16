@@ -78,6 +78,84 @@
       </div>
     </section>
 
+    <!-- Tela 6: Aviso -->
+    <section class="tela" data-tela="aviso" aria-hidden="true">
+      <div class="conteudo">
+        <p class="texto-mensagem" data-digitar></p>
+        <button type="button" class="botao oculto" data-acao="continuar" data-texto="aviso.botao"></button>
+      </div>
+    </section>
+
+    <!-- Telas 7, 8 e 9: Regras (uma por tela) -->
+    <section class="tela" data-tela="regra1" aria-hidden="true">
+      <div class="conteudo">
+        <h2 class="titulo-pequeno" data-texto="regra1.titulo"></h2>
+        <p class="texto-mensagem" data-digitar></p>
+        <button type="button" class="botao oculto" data-acao="continuar" data-texto="regra1.botao"></button>
+      </div>
+    </section>
+
+    <section class="tela" data-tela="regra2" aria-hidden="true">
+      <div class="conteudo">
+        <h2 class="titulo-pequeno" data-texto="regra2.titulo"></h2>
+        <p class="texto-mensagem" data-digitar></p>
+        <button type="button" class="botao oculto" data-acao="continuar" data-texto="regra2.botao"></button>
+      </div>
+    </section>
+
+    <section class="tela" data-tela="regra3" aria-hidden="true">
+      <div class="conteudo">
+        <h2 class="titulo-pequeno" data-texto="regra3.titulo"></h2>
+        <p class="texto-mensagem" data-digitar></p>
+        <button type="button" class="botao oculto" data-acao="continuar" data-texto="regra3.botao"></button>
+      </div>
+    </section>
+
+    <!-- Tela 10: Primeiro desafio (ampulheta + cronômetro) -->
+    <section class="tela tela-desafio" data-tela="desafio1" aria-hidden="true">
+      <div class="conteudo">
+        <h2 class="titulo-pequeno" data-texto="desafio1.titulo"></h2>
+        <p class="texto-mensagem" data-digitar></p>
+
+        <svg class="ampulheta" viewBox="0 0 100 160" aria-hidden="true" focusable="false">
+          <defs>
+            <clipPath id="clip-vidro">
+              <path d="M24 14 C24 50 46 66 48 80 C46 94 24 110 24 146 H76 C76 110 54 94 52 80 C54 66 76 50 76 14 Z"/>
+            </clipPath>
+          </defs>
+          <g clip-path="url(#clip-vidro)">
+            <rect class="areia areia-cima" x="0" y="26" width="100" height="54"/>
+            <rect class="areia areia-baixo" x="0" y="146" width="100" height="0"/>
+          </g>
+          <line class="fio" x1="50" y1="80" x2="50" y2="146"/>
+          <path class="vidro" d="M24 14 C24 50 46 66 48 80 C46 94 24 110 24 146 H76 C76 110 54 94 52 80 C54 66 76 50 76 14 Z"/>
+          <line class="moldura" x1="16" y1="12" x2="84" y2="12"/>
+          <line class="moldura" x1="16" y1="148" x2="84" y2="148"/>
+        </svg>
+
+        <div class="tempo" role="timer">
+          <span class="sr-only" data-texto="desafio1.rotuloTempo"></span>
+          <span class="tempo-numeros">00:00:00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tela 11: Tempo esgotado -->
+    <section class="tela" data-tela="tempoEsgotado" aria-hidden="true">
+      <div class="conteudo">
+        <p class="texto-mensagem texto-linhas" data-digitar></p>
+        <button type="button" class="botao oculto" data-acao="continuar" data-texto="tempoEsgotado.botao"></button>
+      </div>
+    </section>
+
+    <!-- Tela 12: Provisória (substituir quando o próximo desafio for definido) -->
+    <section class="tela" data-tela="aguarde" aria-hidden="true">
+      <div class="conteudo">
+        <p class="texto-sistema" data-texto="aguarde.texto"></p>
+        <div class="pontinhos" aria-hidden="true"><span></span><span></span><span></span></div>
+      </div>
+    </section>
+
   </main>
 
   <div class="aviso-girar" aria-hidden="true">
