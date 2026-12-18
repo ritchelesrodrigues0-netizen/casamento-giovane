@@ -11,6 +11,7 @@
   "use strict";
 
   const TEXTOS = window.TEXTOS;
+  const ENIGMAS = window.ENIGMAS || [];
 
   // ---------------------------------------------------------
   // Configuração: ordem das telas e tempos (em milissegundos)
@@ -23,7 +24,8 @@
   const CONFIG = {
     sequencia: [
       "carregamento", "suspense", "mensagem1", "mensagem2", "cadastro",
-      "aviso", "regra1", "regra2", "regra3", "desafio1", "tempoEsgotado", "aguarde",
+      "aviso", "regra1", "regra2", "regra3", "desafio1", "tempoEsgotado",
+      // Parte 3 (navegação explícita): missao, camera, enigmasInicio, enigma, correto, final, galeria
     ],
     // Primeiro desafio: duração total e início do alerta final
     duracaoDesafio1: MODO_TESTE ? 2 * MINUTO : 90 * MINUTO,
@@ -38,6 +40,11 @@
       pausaAposRegistro: 3000,  // depois de "Tributo ... registrado"
       pausaTempoZerado: 2000,   // ampulheta parada em 00:00:00 antes da Tela 11
       esperaFontes: 1500,       // máximo para esperar as fontes antes de começar
+      aberturaEnvelope: 1200,   // igual a --dur-envelope no CSS
+    },
+    fotos: {
+      ladoMaior: 1600,          // tamanho final da foto com moldura (px)
+      qualidade: 0.85,          // JPEG
     },
     digitacao: {
       atrasoInicial: 400,
@@ -53,6 +60,11 @@
     nome: null,
     termino: null,     // horário (ms) em que o primeiro desafio acaba
     retomando: false,  // true quando a página foi reaberta no meio do fluxo
+    enigmaAtual: 0,    // índice no array ENIGMAS (0 a 5)
+    fotoEtapa: null,   // "carro" ou "enigma-N": qual registro está sendo feito
+    fotoBlob: null,    // última foto com moldura (para salvar/mostrar)
+    missaoModo: null,  // "pedir" | "alternativa" | "pronta"
+    camera: "user",    // "user" (frontal) ou "environment" (traseira)
   };
   window.estado = estado;
 
@@ -78,6 +90,17 @@
       const texto = lerTexto(el.dataset.texto);
       if (typeof texto === "string") el.textContent = texto;
     });
+    document.querySelectorAll("[data-texto-aria]").forEach((el) => {
+      el.setAttribute("aria-label", lerTexto(el.dataset.textoAria) || "");
+    });
+    document.querySelectorAll("[data-texto-alt]").forEach((el) => {
+      el.setAttribute("alt", lerTexto(el.dataset.textoAlt) || "");
+    });
+  }
+
+  // Troca {chave} pelos valores: preencher("Enigma {n}", { n: 3 })
+  function preencher(texto, valores) {
+    return texto.replace(/\{(\w+)\}/g, (_, chave) => (chave in valores ? valores[chave] : ""));
   }
 
   function comNome(texto) {
@@ -305,6 +328,8 @@
     }
 
     const atual = estado.telaAtual ? secao(estado.telaAtual) : null;
+    const definicaoAtual = estado.telaAtual ? TELAS[estado.telaAtual] : null;
+    if (definicaoAtual && definicaoAtual.sair) definicaoAtual.sair();
     if (atual) {
       atual.classList.remove("ativa");
       atual.setAttribute("aria-hidden", "true");
@@ -323,6 +348,7 @@
 
   function proximaTela() {
     const i = CONFIG.sequencia.indexOf(estado.telaAtual);
+    if (i < 0) return; // telas fora da sequência navegam por irParaTela
     const proxima = CONFIG.sequencia[i + 1];
     if (proxima) return irParaTela(proxima);
   }
@@ -337,14 +363,17 @@
     return {
       async entrar(tela) {
         const botao = tela.querySelector('[data-acao="continuar"]');
+        botao.classList.add("oculto"); // telas reutilizadas começam sem o botão
         await digitar(tela.querySelector("[data-digitar]"), obterTexto());
         await esperar(CONFIG.tempos.pausaAntesBotao);
         botao.classList.remove("oculto");
         botao.addEventListener(
           "click",
           () => {
-            if (aoTocar) aoTocar();
-            proximaTela();
+            // aoTocar pode devolver o nome da próxima tela; senão segue a sequência
+            const destino = aoTocar ? aoTocar() : null;
+            if (destino) irParaTela(destino);
+            else proximaTela();
           },
           { once: true }
         );
@@ -495,14 +524,573 @@
 
     tempoEsgotado: telaTextoComBotao(
       () => TEXTOS.tempoEsgotado.linhas.join("\n"),
-      () => progresso.salvar("aguarde")
+      () => irParaEtapa("registro-carro")
     ),
 
-    // Provisória: trocar quando o próximo desafio for definido
-    aguarde: {
+    // ---------------- Parte 3 ----------------
+    missao: {
+      async entrar(tela) {
+        const modo = estado.missaoModo;
+        estado.missaoModo = null;
+        prepararMissao(tela);
+
+        if (modo === "pronta" || modo === "alternativa") {
+          mostrarModoMissao(modo);
+          return;
+        }
+        // Já existe foto desta etapa (ex.: reabriu a página): mostra direto
+        const salva = await fotosDB.ler(estado.fotoEtapa);
+        if (salva) {
+          estado.fotoBlob = salva;
+          mostrarModoMissao("pronta");
+          return;
+        }
+        estado.fotoBlob = null;
+        mostrarModoMissao("pedir");
+        await digitar(tela.querySelector(".missao-texto"), textoMissao());
+      },
+    },
+
+    camera: {
+      entrar(tela) {
+        const video = tela.querySelector(".camera-video");
+        video.srcObject = camera.fluxo;
+        video.classList.toggle("espelhado", estado.camera === "user");
+        video.play().catch(() => {});
+      },
+      sair() {
+        camera.parar();
+      },
+    },
+
+    enigmasInicio: telaTextoComBotao(
+      () => TEXTOS.enigmasInicio.texto,
+      () => irParaEtapa("enigma-1-envelope")
+    ),
+
+    enigma: {
+      entrar(tela) {
+        prepararEnigma(tela);
+      },
+    },
+
+    correto: telaTextoComBotao(
+      () => TEXTOS.correto.texto,
+      () => irParaEtapa("enigma-" + (estado.enigmaAtual + 1) + "-foto")
+    ),
+
+    // Provisória: trocar quando o lugar final for definido
+    final: {
       entrar() {},
     },
+
+    galeria: {
+      bloquearScroll: false,
+      entrar(tela) {
+        tela.scrollTop = 0;
+        return montarGaleria(tela);
+      },
+    },
   };
+
+  // =========================================================
+  // Parte 3: etapas salvas, enigmas, câmera, fotos e galeria
+  // =========================================================
+
+  // Etapa salva → tela. Também prepara o estado (enigma atual, foto atual).
+  // Etapas: registro-carro, enigmas, enigma-N-envelope, enigma-N-correto,
+  // enigma-N-foto, final.
+  function telaDaEtapa(etapa) {
+    if (etapa === "registro-carro") {
+      estado.fotoEtapa = "carro";
+      return "missao";
+    }
+    if (etapa === "enigmas") return "enigmasInicio";
+    if (etapa === "final") return "final";
+
+    const m = /^enigma-(\d+)-(envelope|correto|foto)$/.exec(etapa || "");
+    if (m && Number(m[1]) >= 1 && Number(m[1]) <= ENIGMAS.length) {
+      estado.enigmaAtual = Number(m[1]) - 1;
+      if (m[2] === "envelope") return "enigma";
+      if (m[2] === "correto") return "correto";
+      estado.fotoEtapa = "enigma-" + m[1];
+      return "missao";
+    }
+    return null;
+  }
+
+  // Salva a etapa e devolve a tela dela. Com navegar = true, já vai para lá.
+  // (Como aoTocar de telaTextoComBotao, use sem navegar: o nome devolvido é o destino.)
+  function irParaEtapa(etapa, navegar) {
+    const tela = telaDaEtapa(etapa);
+    progresso.salvar(etapa);
+    if (navegar && tela) irParaTela(tela);
+    return tela;
+  }
+
+  // ---------- Missão de foto ----------
+  function numeroDaFoto() {
+    return estado.fotoEtapa === "carro" ? null : Number(estado.fotoEtapa.split("-")[1]);
+  }
+
+  function textoMissao() {
+    const n = numeroDaFoto();
+    return n ? ENIGMAS[n - 1].missaoFoto : TEXTOS.registro.missaoCarro;
+  }
+
+  function prepararMissao(tela) {
+    const n = numeroDaFoto();
+    tela.querySelector(".missao-titulo").textContent = n
+      ? preencher(TEXTOS.registro.tituloEnigma, { n: n })
+      : TEXTOS.registro.tituloCarro;
+    tela.querySelector('[data-acao="seguir"]').textContent =
+      n && n < ENIGMAS.length ? TEXTOS.registro.proximoEnigma : TEXTOS.registro.continuar;
+    tela.querySelector(".missao-permissao").hidden = cameraJaPedida();
+    tela.querySelector('[data-acao="abrir-camera"]').disabled = false;
+  }
+
+  function mostrarModoMissao(modo) {
+    const tela = secao("missao");
+    tela.querySelector(".missao-pedir").hidden = modo !== "pedir";
+    tela.querySelector(".missao-alternativa").hidden = modo !== "alternativa";
+    tela.querySelector(".missao-pronta").hidden = modo !== "pronta";
+
+    const img = tela.querySelector(".foto-previa");
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.removeAttribute("src");
+    if (modo === "pronta" && estado.fotoBlob) {
+      img.src = URL.createObjectURL(estado.fotoBlob);
+    }
+  }
+
+  // Depois da foto (ou de pular): carro → enigmas; enigma N → N+1; último → final
+  function seguirDepoisDaFoto() {
+    const n = numeroDaFoto();
+    if (!n) return irParaEtapa("enigmas", true);
+    if (n < ENIGMAS.length) return irParaEtapa("enigma-" + (n + 1) + "-envelope", true);
+    return irParaEtapa("final", true);
+  }
+
+  function nomeArquivo() {
+    const n = numeroDaFoto();
+    return n ? preencher(TEXTOS.moldura.arquivoEnigma, { n: n }) : TEXTOS.moldura.arquivoCarro;
+  }
+
+  function legendaEtapa(etapaFoto) {
+    if (etapaFoto === "carro") return TEXTOS.moldura.etapaCarro;
+    return preencher(TEXTOS.moldura.etapaEnigma, { n: etapaFoto.split("-")[1] });
+  }
+
+  // ---------- Câmera dentro do site ----------
+  const CHAVE_CAMERA = "pedido-camera-pedida";
+  function cameraJaPedida() {
+    try { return localStorage.getItem(CHAVE_CAMERA) === "1"; } catch (e) { return false; }
+  }
+  function marcarCameraPedida() {
+    try { localStorage.setItem(CHAVE_CAMERA, "1"); } catch (e) { /* sem armazenamento */ }
+  }
+
+  const camera = {
+    fluxo: null,
+    disponivel() {
+      return !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    },
+    async ligar(lado) {
+      const fluxo = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: lado, width: { ideal: 1920 }, height: { ideal: 1920 } },
+        audio: false,
+      });
+      this.parar();
+      this.fluxo = fluxo;
+      estado.camera = lado;
+      return fluxo;
+    },
+    parar() {
+      if (this.fluxo) this.fluxo.getTracks().forEach((t) => t.stop());
+      this.fluxo = null;
+    },
+  };
+
+  async function abrirCamera(botao) {
+    if (!camera.disponivel()) return mostrarModoMissao("alternativa");
+    botao.disabled = true;
+    try {
+      await camera.ligar(estado.camera);
+      marcarCameraPedida();
+      irParaTela("camera");
+    } catch (e) {
+      marcarCameraPedida();
+      mostrarModoMissao("alternativa");
+    } finally {
+      botao.disabled = false;
+    }
+  }
+
+  async function virarCamera() {
+    const video = secao("camera").querySelector(".camera-video");
+    const outro = estado.camera === "user" ? "environment" : "user";
+    try {
+      video.srcObject = await camera.ligar(outro);
+      video.classList.toggle("espelhado", outro === "user");
+      video.play().catch(() => {});
+    } catch (e) { /* só existe uma câmera: continua na atual */ }
+  }
+
+  async function registrarDaCamera(botao) {
+    const video = secao("camera").querySelector(".camera-video");
+    if (!video.videoWidth) return;
+    botao.disabled = true;
+    try {
+      const blob = await comMoldura(video, video.videoWidth, video.videoHeight, estado.camera === "user");
+      await guardarFoto(blob);
+      estado.missaoModo = "pronta";
+      irParaTela("missao");
+    } finally {
+      botao.disabled = false;
+    }
+  }
+
+  // Alternativa: câmera nativa do celular (input file)
+  function fotoDoArquivo(arquivo) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(arquivo);
+      img.onload = () => {
+        comMoldura(img, img.naturalWidth, img.naturalHeight, false)
+          .then(resolve, reject)
+          .finally(() => URL.revokeObjectURL(url));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("imagem inválida")); };
+      img.src = url;
+    });
+  }
+
+  async function guardarFoto(blob) {
+    estado.fotoBlob = blob;
+    await fotosDB.salvar(estado.fotoEtapa, blob); // se falhar, só a galeria fica sem ela
+  }
+
+  // ---------- Moldura gravada na foto ----------
+  function corCSS(nome) {
+    return getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+  }
+
+  function dataHora(agora) {
+    const dois = (n) => String(n).padStart(2, "0");
+    return {
+      data: dois(agora.getDate()) + "/" + dois(agora.getMonth() + 1) + "/" + agora.getFullYear(),
+      hora: dois(agora.getHours()) + ":" + dois(agora.getMinutes()),
+    };
+  }
+
+  async function comMoldura(fonte, largura, altura, espelhar) {
+    if (document.fonts) {
+      await Promise.race([
+        Promise.all([
+          document.fonts.load('600 40px "Cinzel"'),
+          document.fonts.load('40px "Share Tech Mono"'),
+        ]).then(() => document.fonts.ready),
+        esperar(CONFIG.tempos.esperaFontes),
+      ]).catch(() => {});
+    }
+
+    // Margens (3u de cada lado) e faixa de texto (20u) são proporcionais ao lado menor;
+    // a escala faz o lado maior do resultado ficar em CONFIG.fotos.ladoMaior.
+    const menor = Math.min(largura, altura);
+    const escala = CONFIG.fotos.ladoMaior / Math.max(largura + 0.06 * menor, altura + 0.26 * menor);
+    const fw = Math.round(largura * escala);
+    const fh = Math.round(altura * escala);
+    const u = Math.min(fw, fh) / 100;        // unidade proporcional ao tamanho
+    const margem = Math.round(3 * u);
+    const faixa = Math.round(20 * u);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = fw + margem * 2;
+    canvas.height = fh + margem * 2 + faixa;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = corCSS("--cor-fundo");
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    if (espelhar) {
+      ctx.translate(margem + fw, margem);
+      ctx.scale(-1, 1);
+      ctx.drawImage(fonte, 0, 0, fw, fh);
+    } else {
+      ctx.drawImage(fonte, margem, margem, fw, fh);
+    }
+    ctx.restore();
+
+    // Moldura fina dourada: em volta de tudo e em volta da foto
+    const dourado = corCSS("--cor-dourado");
+    ctx.strokeStyle = dourado;
+    ctx.lineWidth = Math.max(2, 0.35 * u);
+    const meio = margem / 2;
+    ctx.strokeRect(meio, meio, canvas.width - margem, canvas.height - margem);
+    ctx.lineWidth = Math.max(1, 0.2 * u);
+    ctx.strokeRect(margem, margem, fw, fh);
+
+    // Faixa de texto
+    const { data, hora } = dataHora(new Date());
+    const linha1 = preencher(TEXTOS.moldura.linha1, { nome: estado.nome || "" });
+    const linha2 = preencher(TEXTOS.moldura.linha2, { etapa: legendaEtapa(estado.fotoEtapa), data: data, hora: hora });
+    const x = margem + 3 * u;
+    const larguraMax = fw - 6 * u;
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = dourado;
+    ctx.font = "600 " + Math.round(6 * u) + 'px "Cinzel", serif';
+    ctx.fillText(linha1, x, margem + fh + 9 * u, larguraMax);
+    ctx.fillStyle = corCSS("--cor-texto-suave");
+    ctx.font = Math.round(4 * u) + 'px "Share Tech Mono", monospace';
+    ctx.fillText(linha2, x, margem + fh + 15.5 * u, larguraMax);
+
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("falha ao gerar a foto"))), "image/jpeg", CONFIG.fotos.qualidade);
+    });
+  }
+
+  // ---------- Salvar na galeria do celular ----------
+  // Compartilhar (iPhone: "Salvar imagem") quando existe; senão, baixa o arquivo.
+  async function salvarNaGaleria(blob, nome) {
+    if (!blob) return;
+    const arquivo = new File([blob], nome, { type: "image/jpeg" });
+    if (navigator.canShare && navigator.share && navigator.canShare({ files: [arquivo] })) {
+      try {
+        await navigator.share({ files: [arquivo] });
+        return;
+      } catch (e) {
+        if (e && e.name === "AbortError") return; // ela cancelou: sem erro
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = nome;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  // ---------- Fotos guardadas no celular (IndexedDB) ----------
+  // Chaves: carro, enigma-1 ... enigma-6 (no modo teste, com prefixo "teste:").
+  // Qualquer falha devolve null e o fluxo segue normalmente.
+  const fotosDB = {
+    banco: null,
+    prefixo: MODO_TESTE ? "teste:" : "",
+    abrir() {
+      if (this.banco) return this.banco;
+      this.banco = new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error("sem IndexedDB"));
+        const pedido = indexedDB.open("pedido-fotos", 1);
+        pedido.onupgradeneeded = () => pedido.result.createObjectStore("fotos");
+        pedido.onsuccess = () => resolve(pedido.result);
+        pedido.onerror = () => reject(pedido.error);
+      });
+      this.banco.catch(() => { this.banco = null; });
+      return this.banco;
+    },
+    async operar(modo, acao) {
+      try {
+        const banco = await this.abrir();
+        return await new Promise((resolve, reject) => {
+          const tx = banco.transaction("fotos", modo);
+          const pedido = acao(tx.objectStore("fotos"));
+          tx.oncomplete = () => resolve(pedido ? pedido.result : null);
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error);
+        });
+      } catch (e) {
+        return null;
+      }
+    },
+    salvar(chave, blob) {
+      return this.operar("readwrite", (loja) => loja.put(blob, this.prefixo + chave));
+    },
+    async ler(chave) {
+      const valor = await this.operar("readonly", (loja) => loja.get(this.prefixo + chave));
+      return valor || null;
+    },
+    apagarTudo() {
+      return this.operar("readwrite", (loja) => loja.clear());
+    },
+  };
+
+  // ---------- Enigmas ----------
+  function embaralhar(lista) {
+    const copia = lista.slice();
+    for (let i = copia.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copia[i], copia[j]] = [copia[j], copia[i]];
+    }
+    return copia;
+  }
+
+  function prepararEnigma(tela) {
+    const i = estado.enigmaAtual;
+    tela.querySelector(".enigma-contador").textContent = preencher(TEXTOS.enigma.contador, {
+      n: i + 1,
+      total: ENIGMAS.length,
+    });
+
+    const marcadores = tela.querySelector(".marcadores");
+    marcadores.textContent = "";
+    ENIGMAS.forEach((_, k) => {
+      const li = document.createElement("li");
+      if (k < i) li.className = "feito";
+      else if (k === i) li.className = "atual";
+      marcadores.appendChild(li);
+    });
+
+    // Volta ao envelope fechado
+    const palcoEnvelope = tela.querySelector(".palco-envelope");
+    const palcoCarta = tela.querySelector(".palco-carta");
+    palcoEnvelope.hidden = false;
+    palcoEnvelope.classList.remove("saindo");
+    tela.querySelector(".envelope").classList.remove("abrindo");
+    tela.querySelector('[data-acao="abrir-envelope"]').disabled = false;
+    palcoCarta.hidden = true;
+    palcoCarta.classList.remove("entrando");
+    tela.querySelector(".texto-carta").textContent = "";
+    tela.querySelector(".alternativas").textContent = "";
+    tela.querySelector(".erro-enigma").textContent = "";
+  }
+
+  async function abrirEnvelope(botao) {
+    const tela = secao("enigma");
+    const enigma = ENIGMAS[estado.enigmaAtual];
+    const palcoEnvelope = tela.querySelector(".palco-envelope");
+    const palcoCarta = tela.querySelector(".palco-carta");
+    botao.disabled = true;
+
+    if (movimentoReduzido.matches) {
+      // Movimento reduzido: só um fade, direto para a carta
+      palcoEnvelope.classList.add("saindo");
+      await esperar(duracaoFade() / 2);
+    } else {
+      tela.querySelector(".envelope").classList.add("abrindo");
+      const total = CONFIG.tempos.aberturaEnvelope;
+      await esperar((total * 5) / 6);
+      palcoEnvelope.classList.add("saindo");
+      await esperar(total / 6);
+    }
+
+    palcoEnvelope.hidden = true;
+    palcoCarta.hidden = false;
+    palcoCarta.classList.add("entrando");
+    const carta = tela.querySelector(".carta");
+    carta.scrollTop = 0;
+
+    await digitar(tela.querySelector(".texto-carta"), enigma.texto);
+    montarAlternativas(tela, enigma);
+  }
+
+  function montarAlternativas(tela, enigma) {
+    const caixa = tela.querySelector(".alternativas");
+    caixa.textContent = "";
+    const letras = ["A", "B", "C", "D", "E", "F"];
+    embaralhar(enigma.alternativas).forEach((alt, k) => {
+      const botao = document.createElement("button");
+      botao.type = "button";
+      botao.className = "alternativa revelar";
+      botao.dataset.acao = "responder";
+      if (alt.correta) botao.dataset.correta = "1";
+      const letra = document.createElement("span");
+      letra.className = "alternativa-letra";
+      letra.textContent = letras[k];
+      const texto = document.createElement("span");
+      texto.textContent = alt.texto;
+      botao.append(letra, texto);
+      caixa.appendChild(botao);
+    });
+  }
+
+  function responder(botao) {
+    if (botao.disabled) return;
+    const tela = secao("enigma");
+    if (botao.dataset.correta) {
+      tela.querySelectorAll(".alternativa").forEach((b) => { b.disabled = true; });
+      irParaEtapa("enigma-" + (estado.enigmaAtual + 1) + "-correto", true);
+      return;
+    }
+    botao.classList.add("errada");
+    botao.disabled = true;
+    const erro = tela.querySelector(".erro-enigma");
+    erro.textContent = "";
+    // Esvazia e preenche de novo para o leitor de tela anunciar a cada erro
+    requestAnimationFrame(() => {
+      erro.textContent = TEXTOS.enigma.erro;
+      const carta = tela.querySelector(".carta");
+      carta.scrollTop = carta.scrollHeight; // mostra a mensagem sem mexer no resto da tela
+    });
+  }
+
+  // ---------- Galeria ----------
+  async function montarGaleria(tela) {
+    const lista = tela.querySelector(".linha-tempo");
+    lista.querySelectorAll("img").forEach((img) => URL.revokeObjectURL(img.src));
+    lista.textContent = "";
+
+    const etapas = ["carro"].concat(ENIGMAS.map((_, k) => "enigma-" + (k + 1)));
+    let total = 0;
+    for (const etapaFoto of etapas) {
+      const blob = await fotosDB.ler(etapaFoto);
+      if (!blob) continue;
+      total += 1;
+      const li = document.createElement("li");
+      const legenda = document.createElement("p");
+      legenda.className = "titulo-pequeno";
+      legenda.textContent = legendaEtapa(etapaFoto);
+      const img = document.createElement("img");
+      img.src = URL.createObjectURL(blob);
+      img.alt = legendaEtapa(etapaFoto);
+      img.loading = "lazy";
+      const botao = document.createElement("button");
+      botao.type = "button";
+      botao.className = "botao botao-secundario";
+      botao.textContent = TEXTOS.galeria.salvar;
+      const nome = etapaFoto === "carro"
+        ? TEXTOS.moldura.arquivoCarro
+        : preencher(TEXTOS.moldura.arquivoEnigma, { n: etapaFoto.split("-")[1] });
+      // O blob já está na memória: o compartilhar abre direto no toque
+      botao.addEventListener("click", () => salvarNaGaleria(blob, nome));
+      li.append(legenda, img, botao);
+      lista.appendChild(li);
+    }
+    tela.querySelector(".galeria-vazia").hidden = total > 0;
+  }
+
+  // ---------- Toques da parte 3 (um único ouvinte para tudo) ----------
+  function configurarParte3() {
+    document.addEventListener("click", (e) => {
+      const alvo = e.target.closest("[data-acao]");
+      if (!alvo || alvo.disabled) return;
+      switch (alvo.dataset.acao) {
+        case "abrir-camera": abrirCamera(alvo); break;
+        case "camera-voltar": irParaTela("missao"); break;
+        case "camera-virar": virarCamera(); break;
+        case "camera-registrar": registrarDaCamera(alvo); break;
+        case "salvar-foto": salvarNaGaleria(estado.fotoBlob, nomeArquivo()); break;
+        case "seguir":
+        case "pular": seguirDepoisDaFoto(); break;
+        case "abrir-envelope": abrirEnvelope(alvo); break;
+        case "responder": responder(alvo); break;
+        case "ver-registros": irParaTela("galeria"); break;
+        case "galeria-voltar": irParaTela("final"); break;
+      }
+    });
+
+    secao("missao").querySelector("#foto-arquivo").addEventListener("change", async (e) => {
+      const arquivo = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!arquivo) return;
+      try {
+        await guardarFoto(await fotoDoArquivo(arquivo));
+        mostrarModoMissao("pronta");
+      } catch (err) { /* imagem que não abriu: continua na alternativa */ }
+    });
+  }
 
   // ---------------------------------------------------------
   // Área visível real (teclado aberto no celular)
@@ -527,7 +1115,9 @@
   document.addEventListener(
     "touchmove",
     (e) => {
-      if (document.documentElement.classList.contains("bloqueado")) e.preventDefault();
+      if (!document.documentElement.classList.contains("bloqueado")) return;
+      if (e.target.closest && e.target.closest(".rolavel")) return; // carta do enigma rola
+      e.preventDefault();
     },
     { passive: false }
   );
@@ -539,6 +1129,7 @@
     preencherTextos();
     document.querySelectorAll("[data-tela]").forEach((s) => { s.inert = true; });
     acompanharAreaVisivel();
+    configurarParte3();
 
     if (document.fonts && document.fonts.load) {
       const fontes = Promise.all([
@@ -553,12 +1144,36 @@
 
   // Decide onde começar: do início ou retomando o progresso salvo
   function telaInicial() {
-    if (parametros.has("reset")) {
-      progresso.apagar();
-      parametros.delete("reset");
+    function limparParametro(nome) {
+      parametros.delete(nome);
       const busca = parametros.toString();
       history.replaceState(null, "", window.location.pathname + (busca ? "?" + busca : ""));
+    }
+
+    if (parametros.has("reset")) {
+      progresso.apagar();
+      fotosDB.apagarTudo();
+      try { localStorage.removeItem(CHAVE_CAMERA); } catch (e) { /* nada */ }
+      limparParametro("reset");
       return CONFIG.sequencia[0];
+    }
+
+    // Teste: ?etapa=enigmas, ?etapa=enigma-4 ou ?etapa=carro (pula o cronômetro)
+    if (parametros.has("etapa")) {
+      const pedida = parametros.get("etapa");
+      const etapa = pedida === "carro" ? "registro-carro"
+        : /^enigma-\d+$/.test(pedida) ? pedida + "-envelope"
+        : pedida;
+      limparParametro("etapa");
+      const anterior = progresso.ler();
+      estado.nome = (anterior && anterior.nome) || "Teste";
+      estado.termino = anterior && anterior.termino;
+      const tela = telaDaEtapa(etapa);
+      if (tela) {
+        progresso.salvar(etapa);
+        estado.retomando = true;
+        return tela;
+      }
     }
 
     const salvo = progresso.ler();
@@ -572,8 +1187,9 @@
       return estado.termino > Date.now() ? "desafio1" : "tempoEsgotado";
     }
     if (salvo.etapa === "tempoEsgotado") return "tempoEsgotado";
-    if (salvo.etapa === "aguarde") return "aguarde";
-    return CONFIG.sequencia[0];
+    // "aguarde" era a tela provisória da parte 2: agora segue para o registro no carro
+    if (salvo.etapa === "aguarde") return telaDaEtapa("registro-carro");
+    return telaDaEtapa(salvo.etapa) || CONFIG.sequencia[0];
   }
 
   window.irParaTela = irParaTela;

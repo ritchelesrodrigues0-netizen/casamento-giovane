@@ -148,11 +148,129 @@
       </div>
     </section>
 
-    <!-- Tela 12: Provisória (substituir quando o próximo desafio for definido) -->
-    <section class="tela" data-tela="aguarde" aria-hidden="true">
+    <!-- ===================== Parte 3 ===================== -->
+
+    <!-- Missão de foto (reutilizada: carro e enigmas 1 a 6) -->
+    <section class="tela" data-tela="missao" aria-hidden="true">
       <div class="conteudo">
-        <p class="texto-sistema" data-texto="aguarde.texto"></p>
+        <h2 class="titulo-pequeno missao-titulo"></h2>
+
+        <!-- Antes da foto -->
+        <div class="bloco missao-pedir">
+          <p class="texto-mensagem missao-texto" data-digitar></p>
+          <p class="texto-sistema missao-permissao" data-texto="registro.permissao" hidden></p>
+          <button type="button" class="botao" data-acao="abrir-camera" data-texto="registro.abrirCamera"></button>
+        </div>
+
+        <!-- Câmera indisponível -->
+        <div class="bloco missao-alternativa" hidden>
+          <p class="texto-sistema" data-texto="registro.semCamera"></p>
+          <input id="foto-arquivo" class="sr-only campo-arquivo" type="file" accept="image/*" capture="user">
+          <label for="foto-arquivo" class="botao" data-texto="registro.usarCameraCelular"></label>
+          <button type="button" class="botao botao-secundario" data-acao="pular" data-texto="registro.pularRegistro"></button>
+        </div>
+
+        <!-- Foto pronta -->
+        <div class="bloco missao-pronta" hidden>
+          <img class="foto-previa" alt="" data-texto-alt="registro.altFoto">
+          <button type="button" class="botao botao-secundario" data-acao="salvar-foto" data-texto="registro.salvar"></button>
+          <button type="button" class="botao" data-acao="seguir"></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Câmera dentro do site -->
+    <section class="tela tela-camera" data-tela="camera" aria-hidden="true">
+      <video class="camera-video" playsinline muted autoplay></video>
+      <div class="mira" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div class="camera-controles">
+        <button type="button" class="botao-icone" data-acao="camera-voltar">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5 L8 12 L15 19"/></svg>
+          <span class="sr-only" data-texto="camera.voltar"></span>
+        </button>
+        <button type="button" class="botao-registrar" data-acao="camera-registrar" data-texto-aria="camera.registrar"></button>
+        <button type="button" class="botao-icone" data-acao="camera-virar">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10 A8 8 0 0 1 19 8 M19 4 V8 H15 M20 14 A8 8 0 0 1 5 16 M5 20 V16 H9"/></svg>
+          <span class="sr-only" data-texto="camera.virar"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Início dos enigmas -->
+    <section class="tela" data-tela="enigmasInicio" aria-hidden="true">
+      <div class="conteudo">
+        <h2 class="titulo-pequeno" data-texto="enigmasInicio.titulo"></h2>
+        <p class="texto-mensagem" data-digitar></p>
+        <button type="button" class="botao oculto" data-acao="continuar" data-texto="enigmasInicio.botao"></button>
+      </div>
+    </section>
+
+    <!-- Enigma (reutilizada para os 6): envelope → abertura → carta -->
+    <section class="tela" data-tela="enigma" aria-hidden="true">
+      <div class="conteudo conteudo-enigma">
+        <div class="enigma-topo">
+          <p class="titulo-pequeno enigma-contador"></p>
+          <ol class="marcadores" aria-hidden="true"></ol>
+        </div>
+
+        <div class="palco-envelope">
+          <div class="envelope" aria-hidden="true">
+            <svg class="env-fundo" viewBox="0 0 300 200" preserveAspectRatio="none">
+              <rect x="1" y="1" width="298" height="198"/>
+            </svg>
+            <div class="env-carta"></div>
+            <svg class="env-frente" viewBox="0 0 300 200" preserveAspectRatio="none">
+              <path d="M1 70 L150 140 L299 70 L299 199 L1 199 Z"/>
+              <path class="env-dobra" d="M1 199 L128 128 M299 199 L172 128"/>
+            </svg>
+            <svg class="env-aba" viewBox="0 0 300 120" preserveAspectRatio="none">
+              <path d="M1 1 L150 118 L299 1 Z"/>
+            </svg>
+            <div class="env-selo"></div>
+          </div>
+          <button type="button" class="botao" data-acao="abrir-envelope" data-texto="enigma.abrirEnvelope"></button>
+        </div>
+
+        <div class="palco-carta" hidden>
+          <div class="carta rolavel">
+            <p class="texto-carta" data-digitar></p>
+            <div class="alternativas"></div>
+            <p class="erro erro-enigma" role="alert"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Correto -->
+    <section class="tela" data-tela="correto" aria-hidden="true">
+      <div class="conteudo">
+        <svg class="icone-check" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <circle cx="24" cy="24" r="22"/>
+          <path d="M14 24.5 L21 31.5 L34 17"/>
+        </svg>
+        <h2 class="titulo-pequeno" data-texto="correto.titulo"></h2>
+        <p class="texto-mensagem" data-digitar></p>
+        <button type="button" class="botao oculto" data-acao="continuar" data-texto="correto.botao"></button>
+      </div>
+    </section>
+
+    <!-- Final da parte 3 (provisório: substituir quando o lugar final for definido) -->
+    <section class="tela" data-tela="final" aria-hidden="true">
+      <div class="conteudo">
+        <p class="texto-mensagem final-texto" data-texto="final.texto"></p>
+        <p class="texto-sistema" data-texto="final.aguarde"></p>
         <div class="pontinhos" aria-hidden="true"><span></span><span></span><span></span></div>
+        <button type="button" class="botao botao-secundario" data-acao="ver-registros" data-texto="final.verRegistros"></button>
+      </div>
+    </section>
+
+    <!-- Galeria (linha do tempo das fotos) -->
+    <section class="tela tela-rolavel" data-tela="galeria" aria-hidden="true">
+      <div class="conteudo">
+        <h2 class="titulo-pequeno" data-texto="galeria.titulo"></h2>
+        <ol class="linha-tempo"></ol>
+        <p class="texto-sistema galeria-vazia" data-texto="galeria.vazia" hidden></p>
+        <button type="button" class="botao" data-acao="galeria-voltar" data-texto="galeria.voltar"></button>
       </div>
     </section>
 

@@ -12,6 +12,9 @@
   --cor-vermelho-texto: #d4564c; /* erro: vermelho legível (contraste ~4.8:1) */
   --cor-linha: #2a2622;          /* bordas discretas */
   --cor-alerta: #c0392f;         /* cronômetro nos minutos finais (texto grande, contraste ~3.6:1) */
+  --cor-papel: #17140f;          /* carta e envelope: um pouco mais claro que o fundo */
+  --cor-selo: #7a1c1a;           /* selo de cera (mesmo vermelho escuro dos detalhes) */
+  --cor-selo-borda: #a33a33;     /* anel do selo */
 
   /* Tipografia */
   --fonte-titulo: "Cinzel", "Times New Roman", serif;
@@ -22,6 +25,7 @@
   --fs-campo: 1.125rem;          /* >= 16px: evita zoom no iOS */
   --fs-botao: 1rem;
   --fs-tempo: clamp(2.25rem, 12vw, 3.5rem);
+  --fs-carta: clamp(1rem, 4.2vw, 1.25rem);
 
   /* Espaçamento (escala fixa) */
   --esp-1: 4px;
@@ -40,6 +44,10 @@
   --dur-areia: 900ms;            /* fio de areia caindo */
   --dur-pulso: 2400ms;           /* pulso do alerta final */
   --altura-ampulheta: min(40dvh, 280px);
+  --largura-envelope: min(100%, 300px);
+  --dur-envelope: 1200ms;        /* abertura completa do envelope */
+  --tam-registrar: 76px;         /* botão redondo da câmera */
+  --tam-mira: 28px;              /* cantos da mira da câmera */
 
   /* Área visível (atualizada pelo JS com visualViewport) */
   --vv-altura: 100dvh;
@@ -381,6 +389,379 @@ html.teclado-aberto [data-tela="cadastro"] .titulo { font-size: var(--fs-texto);
 }
 
 /* =========================================================
+   Parte 3: componentes reutilizáveis
+   ========================================================= */
+
+/* Botão secundário: mesmo formato do principal, só o contorno */
+.botao-secundario {
+  background: transparent;
+  color: var(--cor-dourado);
+}
+.botao-secundario:active { background: var(--cor-papel); }
+
+/* Input de arquivo escondido: o foco aparece no botão (label) ao lado */
+.campo-arquivo:focus-visible + .botao {
+  outline: 2px solid var(--cor-dourado);
+  outline-offset: 3px;
+}
+label.botao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Grupo de elementos dentro de uma tela (troca de estado sem trocar de tela) */
+.bloco {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-4);
+}
+
+/* Foto com moldura (prévia e galeria) */
+.foto-previa,
+.linha-tempo img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+}
+.foto-previa { max-height: 46dvh; }
+
+/* ---------- Câmera ---------- */
+.tela-camera { background: var(--cor-fundo); }
+.camera-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.camera-video.espelhado { transform: scaleX(-1); }
+
+.mira {
+  position: absolute;
+  inset: var(--esp-6) var(--esp-4) calc(var(--tam-registrar) + var(--esp-6)) var(--esp-4);
+  pointer-events: none;
+}
+.mira span {
+  position: absolute;
+  width: var(--tam-mira);
+  height: var(--tam-mira);
+  border: 0 solid var(--cor-dourado);
+}
+.mira span:nth-child(1) { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; }
+.mira span:nth-child(2) { top: 0; right: 0; border-top-width: 2px; border-right-width: 2px; }
+.mira span:nth-child(3) { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; }
+.mira span:nth-child(4) { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; }
+
+.camera-controles {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  justify-items: center;
+  padding: var(--esp-4);
+  padding-bottom: max(var(--esp-4), env(safe-area-inset-bottom));
+  background: var(--cor-fundo);
+}
+
+.botao-icone {
+  appearance: none;
+  width: var(--altura-toque);
+  height: var(--altura-toque);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: transparent;
+  color: var(--cor-dourado);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.botao-icone svg {
+  width: var(--esp-4);
+  height: var(--esp-4);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.botao-icone:active { background: var(--cor-papel); }
+
+.botao-registrar {
+  appearance: none;
+  position: relative;
+  width: var(--tam-registrar);
+  height: var(--tam-registrar);
+  padding: 0;
+  border: 2px solid var(--cor-dourado);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.botao-registrar::after {
+  content: "";
+  position: absolute;
+  inset: var(--esp-1);
+  border-radius: 50%;
+  background: var(--cor-dourado);
+  transition: transform var(--dur-rapida) ease;
+}
+.botao-registrar:active::after { transform: scale(0.9); }
+
+.botao-icone:focus-visible,
+.botao-registrar:focus-visible,
+.alternativa:focus-visible {
+  outline: 2px solid var(--cor-dourado);
+  outline-offset: 3px;
+}
+
+/* ---------- Enigma: topo e progresso ---------- */
+.conteudo-enigma {
+  height: 100%;
+  justify-content: center;
+  gap: var(--esp-4);
+}
+.enigma-topo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.marcadores {
+  display: flex;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.marcadores li {
+  width: var(--esp-3);
+  height: 2px;
+  background: var(--cor-linha);
+}
+.marcadores li.feito { background: var(--cor-dourado); }
+.marcadores li.atual { background: var(--cor-texto-suave); }
+
+/* ---------- Envelope (mesmo traço da ampulheta) ---------- */
+.palco-envelope {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-5);
+}
+.palco-envelope.saindo {
+  opacity: 0;
+  transition: opacity calc(var(--dur-envelope) / 6) ease;
+}
+
+.envelope {
+  position: relative;
+  width: var(--largura-envelope);
+  aspect-ratio: 3 / 2;
+  perspective: 800px;
+}
+.envelope svg {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  overflow: visible;
+}
+.envelope path,
+.envelope rect {
+  fill: var(--cor-papel);
+  stroke: var(--cor-dourado);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.envelope .env-dobra { fill: none; }
+.env-fundo { top: 0; height: 100%; z-index: 1; }
+.env-frente { top: 0; height: 100%; z-index: 3; }
+.env-aba {
+  top: 0;
+  height: 60%;
+  z-index: 4;
+  transform-origin: 50% 0;
+  backface-visibility: visible;
+}
+.env-carta {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 8%;
+  height: 84%;
+  z-index: 2;
+  visibility: hidden;            /* só aparece quando o envelope abre */
+  border: 1px solid var(--cor-dourado);
+  border-radius: var(--raio);
+  background: var(--cor-papel);
+}
+.env-selo {
+  position: absolute;
+  left: 50%;
+  top: 59%;
+  width: var(--esp-5);
+  height: var(--esp-5);
+  margin: calc(var(--esp-5) / -2) 0 0 calc(var(--esp-5) / -2);
+  z-index: 5;
+  border-radius: 50%;
+  background: var(--cor-selo);
+  border: 2px solid var(--cor-selo-borda);
+  animation: pulsar-selo var(--dur-pulso) ease-in-out infinite;
+}
+.env-selo::after {
+  content: "";
+  position: absolute;
+  inset: var(--esp-2);
+  border-radius: 50%;
+  border: 1px solid var(--cor-selo-borda);
+}
+
+/* Abertura: selo some → aba gira → carta sobe (total = --dur-envelope) */
+.envelope.abrindo .env-selo {
+  animation: selo-sai calc(var(--dur-envelope) / 6) ease forwards;
+}
+.envelope.abrindo .env-aba {
+  animation: aba-abre calc(var(--dur-envelope) * 5 / 12) ease-in-out calc(var(--dur-envelope) / 8) forwards;
+}
+.envelope.abrindo .env-carta {
+  visibility: visible;
+  animation: carta-sobe calc(var(--dur-envelope) / 3) ease-out calc(var(--dur-envelope) / 2) forwards;
+}
+
+/* ---------- Carta com o enigma ---------- */
+.palco-carta {
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.carta {
+  width: 100%;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  padding: var(--esp-4);
+  border: 1px solid var(--cor-dourado);
+  border-radius: var(--raio);
+  background: var(--cor-papel);
+  text-align: left;
+}
+.texto-carta {
+  font-family: var(--fonte-sistema);
+  font-size: var(--fs-carta);
+  line-height: 1.6;
+}
+.palco-carta.entrando { animation: carta-chega calc(var(--dur-envelope) / 3) ease-out both; }
+
+.alternativas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+.alternativas:empty { display: none; }
+.alternativa {
+  appearance: none;
+  width: 100%;
+  min-height: var(--altura-toque);
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-2) var(--esp-3);
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: transparent;
+  color: var(--cor-texto);
+  font-family: var(--fonte-sistema);
+  font-size: var(--fs-pequeno);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color var(--dur-rapida) ease, background-color var(--dur-rapida) ease;
+}
+.alternativa:active { background: var(--cor-fundo); border-color: var(--cor-dourado); }
+.alternativa-letra {
+  font-family: var(--fonte-titulo);
+  font-weight: 600;
+  color: var(--cor-dourado);
+}
+.alternativa.errada,
+.alternativa.errada .alternativa-letra {
+  border-color: var(--cor-vermelho-texto);
+  color: var(--cor-vermelho-texto);
+  cursor: default;
+}
+.erro-enigma:empty { display: none; }
+
+/* ---------- Correto ---------- */
+.icone-check {
+  width: var(--esp-6);
+  height: var(--esp-6);
+  fill: none;
+  stroke: var(--cor-dourado);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- Final e galeria ---------- */
+.final-texto { text-align: center; }
+
+.tela-rolavel {
+  align-items: flex-start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Centraliza quando cabe; quando não cabe, começa do topo e rola */
+.tela-rolavel > .conteudo { margin-top: auto; margin-bottom: auto; }
+.linha-tempo {
+  width: 100%;
+  margin: 0;
+  padding: 0 0 0 var(--esp-4);
+  list-style: none;
+  border-left: 1px solid var(--cor-dourado);
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+  text-align: left;
+}
+.linha-tempo:empty { display: none; }
+.linha-tempo li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+.linha-tempo li::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--esp-4) * -1 - var(--esp-1));
+  top: var(--esp-1);
+  width: var(--esp-2);
+  height: var(--esp-2);
+  background: var(--cor-dourado);
+}
+.linha-tempo .botao { max-width: none; }
+.linha-tempo img { max-height: 60dvh; width: auto; }
+
+/* =========================================================
    Aviso de paisagem (celular deitado)
    ========================================================= */
 .aviso-girar { display: none; }
@@ -424,6 +805,26 @@ html.teclado-aberto [data-tela="cadastro"] .titulo { font-size: var(--fs-texto);
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.03); }
 }
+@keyframes pulsar-selo {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+@keyframes selo-sai {
+  to { opacity: 0; transform: scale(0.6); }
+}
+@keyframes aba-abre {
+  0% { transform: rotateX(0deg); z-index: 4; }
+  49% { z-index: 4; }
+  50% { z-index: 0; }
+  100% { transform: rotateX(180deg); z-index: 0; }
+}
+@keyframes carta-sobe {
+  to { transform: translateY(-60%); }
+}
+@keyframes carta-chega {
+  from { opacity: 0; transform: translateY(var(--esp-4)); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes aparecer {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -435,5 +836,8 @@ html.teclado-aberto [data-tela="cadastro"] .titulo { font-size: var(--fs-texto);
   .pontinhos span { animation: none; opacity: 0.7; }
   .cursor::after { animation: none; }
   .tela-desafio.alerta .ampulheta:not(.parada) { animation: none; }
+  .env-selo { animation: none; }
+  .palco-carta.entrando { animation: aparecer var(--dur-fade) ease both; }
+  .botao-registrar:active::after { transform: none; }
   .botao:active { transform: none; }
 }

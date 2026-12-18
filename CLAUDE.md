@@ -5,7 +5,7 @@ Site para um cliente (Giovane) usar no pedido de casamento da namorada.
 Ela vai receber um **link ou QR code** e abrir pelo **celular**.
 A ideia é criar uma experiência de suspense: ela fica curiosa e um pouco tensa, sem imaginar o que a espera no final.
 
-**Versão atual: telas 1 a 12.** Vai até o primeiro desafio (cronômetro de 1h30) e uma tela provisória. Outras telas (próximos desafios, pedido final etc.) serão adicionadas depois, então o código deve ser fácil de estender.
+**Versão atual: partes 1 a 3.** Introdução → cadastro → regras → primeiro desafio (cronômetro de 1h30) → registro no carro → segundo desafio (6 enigmas com fotos) → tela final provisória e galeria. O lugar final e o pedido serão adicionados depois, então o código deve ser fácil de estender.
 
 ## Stack
 - Site estático: **HTML + CSS + JavaScript puro** (sem framework)
@@ -16,7 +16,7 @@ A ideia é criar uma experiência de suspense: ela fica curiosa e um pouco tensa
   ├── index.html
   ├── css/style.css
   ├── js/app.js       # controle das telas e efeitos
-  └── js/textos.js    # TODOS os textos do site ficam aqui
+  └── js/textos.js    # TODOS os textos do site ficam aqui (inclusive o array ENIGMAS)
   ```
 - **Todos os textos devem ficar em `js/textos.js`**, para o cliente pedir mudanças de frase sem mexer na lógica.
 - Cada tela deve ser um bloco independente (ex.: `<section data-tela="...">`) controlado por uma função tipo `irParaTela(nome)`, para facilitar adicionar novas telas depois.
@@ -72,22 +72,56 @@ A ideia é criar uma experiência de suspense: ela fica curiosa e um pouco tensa
 
 ### Tela 11: Tempo esgotado
 - Ao zerar, a ampulheta para (toda a areia embaixo) e, em seguida: "O tempo acabou." / "Um carro está à sua espera lá fora."
-- Botão **[ Próximo desafio ]**.
+- Botão **[ Próximo desafio ]** → Registro no carro. (A antiga Tela 12 provisória foi removida; quem tinha a etapa `aguarde` salva vai para o registro no carro.)
 
-### Tela 12: Provisória
-- "Aguarde novas instruções..." com os três pontinhos. Espaço reservado para o próximo desafio: substituir quando for definido.
+## Parte 3: registro no carro e segundo desafio
+
+### Registro no carro (tela `missao`, reutilizada)
+- Título "Registro do tributo", missão "Registre o tributo a caminho da jornada, já dentro do carro."
+- **[ Abrir câmera ]** → câmera → foto com legenda "No carro" → **[ Salvar na galeria ]** e **[ Continuar ]** → início dos enigmas.
+
+### Início dos enigmas (`enigmasInicio`)
+- "Segundo desafio" + digitação: "Seis lugares guardam a nossa história. Decifre cada enigma e vá até ele." → **[ Começar ]**
+
+### Enigmas (dados, não telas copiadas)
+- Os 6 enigmas ficam no array `ENIGMAS` em `js/textos.js`: `{ local, texto, alternativas: [{ texto, correta }], missaoFoto }`. Uma única tela (`enigma`) lê o enigma atual.
+- **Envelope fechado:** "Enigma X de 6" + 6 marcadores (concluídos em dourado). Envelope em SVG + CSS no traço da ampulheta, selo de cera vermelho escuro pulsando. **[ Abrir envelope ]**.
+- **Abertura (~1,2 s, só CSS):** selo some, aba gira (`rotateX`, origem na dobra), carta sobe. Com `prefers-reduced-motion`: só fade.
+- **Carta:** borda fina dourada, fundo `--cor-papel`. Texto com digitação (toque completa). Depois, 4 alternativas como `<button>` de largura total, embaralhadas a cada exibição (letras A–D dadas depois de embaralhar). Se não couber, só a carta rola (`.rolavel`).
+- **Errou:** alternativa em vermelho e desativada + "Resposta errada. A Capital está observando." (`role="alert"`). Sem botão de ajuda.
+- **Acertou → `correto`:** check dourado de traço fino, "Correto.", "Siga para o local. Quando chegar, registre sua presença." → **[ Cheguei ]**.
+- **Missão da foto (`missao`):** "Registro: Enigma X" + `missaoFoto` → câmera → foto "Enigma X" → **[ Salvar na galeria ]** e **[ Próximo enigma ]** (no 6º: **[ Continuar ]**).
+
+### Final da parte 3 (`final`, provisório)
+- "Todos os enigmas foram decifrados." + "Aguarde novas instruções..." com os três pontinhos + botão secundário **[ Ver registros ]**. Substituir quando o lugar final for definido.
+
+### Galeria (`galeria`)
+- Linha do tempo vertical: carro → enigma 1 → ... → enigma 6, cada foto com legenda e botão "Salvar". **[ Voltar ]**. Sem fotos: mensagem curta no tom do site.
+
+## Câmera e fotos (tudo só no celular dela, sem servidor)
+- Câmera no site com `getUserMedia({ video: { facingMode } })` em `<video playsinline muted autoplay>`, cantos de mira dourados, botões Voltar, Registrar (redondo, 76px) e Virar câmera. `track.stop()` ao sair da tela.
+- Antes do primeiro pedido de permissão: "O sistema precisa registrar o tributo. Permita o acesso à câmera."
+- Sem câmera (negada, sem suporte ou sem HTTPS): **[ Usar a câmera do celular ]** (`<input type="file" accept="image/*" capture="user">`) e **[ Pular registro ]** (etapa fica sem foto).
+- Moldura gravada no `<canvas>`: foto (espelhada na câmera frontal), moldura fina dourada e faixa escura com `Tributo [nome]` (Cinzel dourado) e `No carro · dd/mm/aaaa · hh:mm` / `Enigma X · ...` (monoespaçada). Espera as fontes antes de desenhar. JPEG ~0.85, lado maior ~1600px.
+- **Salvar na galeria:** `navigator.share({ files })` quando `canShare` aceitar (iPhone: "Salvar imagem"); senão, link `download` (`tributo-enigma-3.jpg`). Cancelar o compartilhar não mostra erro.
+- Cada foto fica no **IndexedDB** (chaves `carro`, `enigma-1` ... `enigma-6`; tirar de novo substitui). Se o IndexedDB falhar, o fluxo segue e só a galeria fica sem a foto.
+
+## Progresso salvo (parte 3)
+- `localStorage` guarda a etapa: `registro-carro`, `enigmas`, `enigma-N-envelope`, `enigma-N-correto`, `enigma-N-foto`, `final`.
+- Ao reabrir, volta exatamente para essa etapa, sem repetir introdução nem cronômetro. Enigma já acertado abre em "Correto" ou na missão da foto. Missão com foto já tirada mostra a foto pronta.
 
 ## Cronômetro persistente (requisito crítico)
 - Ao tocar em "Iniciar o primeiro desafio", salvar no `localStorage` o horário de término (`Date.now() + duração`), o nome e a etapa.
 - Tempo restante = `termino - Date.now()`. Nunca usar contador que diminui por `setInterval` (o navegador pausa timers com a tela apagada).
 - A tela é redesenhada por um intervalo curto e recalculada no `visibilitychange`.
-- Ao abrir o site: cronômetro em andamento → Tela 10 com o tempo certo; tempo esgotado → Tela 11; já na tela provisória → Tela 12; nada salvo → início.
+- Ao abrir o site: cronômetro em andamento → Tela 10 com o tempo certo; tempo esgotado → Tela 11; etapas da parte 3 → a etapa salva; nada salvo → início.
 - Screen Wake Lock na Tela 10 (pedido de novo no `visibilitychange`), ignorado sem erro se não houver suporte. A precisão não depende disso.
 - Se o `localStorage` falhar (modo anônimo), o cronômetro funciona na sessão atual.
 
 ## Modo de teste
 - `?teste=1`: cronômetro de 2 minutos, alerta nos últimos 30 segundos (progresso salvo numa chave separada).
-- `?reset=1`: apaga o progresso salvo e volta ao início (pode combinar: `?teste=1&reset=1`).
+- `?reset=1`: apaga o progresso salvo (e as fotos guardadas) e volta ao início (pode combinar: `?teste=1&reset=1`).
+- `?etapa=enigmas`: vai direto para o início dos enigmas (nome "Teste" se não houver nome salvo). `?etapa=enigma-4`: vai direto para um enigma. `?etapa=carro`: registro no carro.
 - Duração e alerta ficam em `CONFIG.duracaoDesafio1` e `CONFIG.alertaFinal` (em `js/app.js`).
 
 ## Identidade visual
@@ -127,4 +161,4 @@ O site deve ser pensado **primeiro para celular**. Telas maiores são ajuste sec
 - Testar também num celular real, abrindo pelo **QR code**.
 
 ## Próximas etapas (ainda não implementar)
-Próximos desafios (substituindo a Tela 12) e o pedido final, ainda a definir com o cliente. Manter o código organizado para adicionar telas novas sem reescrever o que já existe.
+O lugar final (substituindo a tela `final`) e o pedido, ainda a definir com o cliente. Manter o código organizado para adicionar telas novas sem reescrever o que já existe.

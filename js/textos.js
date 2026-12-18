@@ -63,10 +63,156 @@ window.TEXTOS = {
     botao: "Próximo desafio",
   },
 
-  // Tela 12 (provisória, até o próximo desafio ser definido)
-  aguarde: {
-    texto: "Aguarde novas instruções...",
+  // ---------------------------------------------------------
+  // Parte 3: registro no carro, enigmas, fotos e galeria
+  // ---------------------------------------------------------
+
+  // Missões de foto ({n} vira o número do enigma)
+  registro: {
+    tituloCarro: "Registro do tributo",
+    missaoCarro: "Registre o tributo a caminho da jornada, já dentro do carro.",
+    tituloEnigma: "Registro: Enigma {n}",
+    permissao: "O sistema precisa registrar o tributo. Permita o acesso à câmera.",
+    abrirCamera: "Abrir câmera",
+    semCamera: "A câmera não respondeu. Use a câmera do celular ou siga sem registro.",
+    usarCameraCelular: "Usar a câmera do celular",
+    pularRegistro: "Pular registro",
+    salvar: "Salvar na galeria",
+    continuar: "Continuar",
+    proximoEnigma: "Próximo enigma",
+    altFoto: "Foto do registro com a moldura do tributo",
+  },
+
+  // Tela da câmera
+  camera: {
+    voltar: "Voltar",
+    registrar: "Registrar foto",
+    virar: "Virar câmera",
+  },
+
+  // Texto gravado na moldura da foto
+  moldura: {
+    linha1: "Tributo {nome}",
+    linha2: "{etapa} · {data} · {hora}",
+    etapaCarro: "No carro",
+    etapaEnigma: "Enigma {n}",
+    arquivoCarro: "tributo-carro.jpg",
+    arquivoEnigma: "tributo-enigma-{n}.jpg",
+  },
+
+  enigmasInicio: {
+    titulo: "Segundo desafio",
+    texto: "Seis lugares guardam a nossa história. Decifre cada enigma e vá até ele.",
+    botao: "Começar",
+  },
+
+  enigma: {
+    contador: "Enigma {n} de {total}",
+    abrirEnvelope: "Abrir envelope",
+    erro: "Resposta errada. A Capital está observando.",
+  },
+
+  correto: {
+    titulo: "Correto.",
+    texto: "Siga para o local. Quando chegar, registre sua presença.",
+    botao: "Cheguei",
+  },
+
+  // Final da parte 3 (provisório, até o lugar final ser definido)
+  final: {
+    texto: "Todos os enigmas foram decifrados.",
+    aguarde: "Aguarde novas instruções...",
+    verRegistros: "Ver registros",
+  },
+
+  galeria: {
+    titulo: "Registros do tributo",
+    salvar: "Salvar",
+    voltar: "Voltar",
+    vazia: "Nenhum registro foi feito. O tributo passou sem deixar rastros.",
   },
 
   avisoGirar: "Gire o celular para a vertical.",
 };
+
+/*
+ * Os 6 enigmas, na ordem em que aparecem.
+ * - local: só para identificar (não aparece na tela)
+ * - alternativas: marque a certa com correta: true (a ordem é embaralhada na tela)
+ * - missaoFoto: o que ela deve fazer na foto ao chegar no lugar
+ */
+window.ENIGMAS = [
+  {
+    local: "Praça do primeiro beijo",
+    texto:
+      "Sou um espaço aberto, mas guardo um segredo eternizado no tempo. Não tenho paredes, mas fui testemunha do primeiro capítulo da nossa história de amor, marcado por um momento de timidez e uma grande vergonha. Para me encontrar, basta lembrar onde nasceu o nosso primeiro beijo.",
+    alternativas: [
+      { texto: "Na praça", correta: true },
+      { texto: "Na frente da igreja" },
+      { texto: "Em um restaurante" },
+      { texto: "No carro" },
+    ],
+    missaoFoto:
+      "Encontre o ponto exato onde tudo começou e registre-se ali, com o sorriso mais tímido que conseguir.",
+  },
+  {
+    local: "Pizzaria Mão na Roda",
+    texto:
+      "Naquela noite, carregava comigo algo que não escolhi sozinho, mas que veio de alguém especial. Entre aromas que vêm do forno e sabores divididos, sou feita de círculos, mas não sou uma aliança. Carrego diferentes sabores. Onde foi?",
+    alternativas: [
+      { texto: "Na Pizzaria Mão na Roda", correta: true },
+      { texto: "Comida francesa" },
+      { texto: "No boliche" },
+      { texto: "Na casa da sua irmã" },
+    ],
+    missaoFoto: "Registre-se em frente à pizzaria, fazendo um círculo com as mãos.",
+  },
+  {
+    local: "Sushi",
+    texto:
+      "Estive presente em um momento em que matei sua fome e deixei você mais tranquila. Não sou pizza, nem hambúrguer. Venho do Japão e costumo ser uma das suas comidas favoritas. Consegue descobrir onde foi?",
+    alternativas: [
+      { texto: "Japonês", correta: true },
+      { texto: "Posto de gasolina" },
+      { texto: "Restaurante mexicano" },
+      { texto: "Sorveteria" },
+    ],
+    missaoFoto: "Registre-se em frente ao restaurante, segurando hashis imaginários.",
+  },
+  {
+    local: "Catedral",
+    texto:
+      "Existe um cantinho no meio de uma cidade onde um momento se transformou em magia, como borboletas no estômago deixando um frio na barriga. Foi ali que algo muito especial chegou até você. Um presente único, acompanhado de carinho, mostrando o brilho no seu olhar e exalando o brilho do seu novo cheiro. Consegue descobrir onde foi?",
+    alternativas: [
+      { texto: "Na praça da Catedral", correta: true },
+      { texto: "Mairinque" },
+      { texto: "Na sua casa" },
+      { texto: "Jardim das Flores" },
+    ],
+    missaoFoto: "Registre-se em frente à catedral, com as mãos fazendo um coração.",
+  },
+  {
+    local: "Tabajara",
+    texto:
+      "Em uma noite em que o frio se fazia presente, dois corações aquecidos pelo amor procuravam abrigo em um lugar especial para matar a fome. Entre conversas e olhares apaixonados, havia um detalhe curioso que poucos restaurantes oferecem: até mesmo no banheiro existia um pequeno cuidado para os visitantes. Uma pista talvez esteja escondida naquele líquido refrescante que deixava o sorriso ainda mais agradável. Você consegue descobrir que lugar guarda essa lembrança?",
+    alternativas: [
+      { texto: "Tabajara", correta: true },
+      { texto: "Restaurante da Praça" },
+      { texto: "Pastelaria" },
+      { texto: "Restaurante Colonial" },
+    ],
+    missaoFoto: "Registre-se como se estivesse se protegendo do frio daquela noite.",
+  },
+  {
+    local: "Cinema",
+    texto:
+      "Um pequeno gesto foi feito e, de repente, um grande homem se tornou uma aranha, escalando obstáculos que pareciam impossíveis. Bastou uma única vez para ser dita para que essa cena acontecesse. Uma lembrança um tanto inusitada, mas impossível de esquecer. Consegue descobrir onde tudo aconteceu?",
+    alternativas: [
+      { texto: "Cinema do shopping", correta: true },
+      { texto: "Teatro Municipal" },
+      { texto: "Sala de jogos" },
+      { texto: "Parque de diversões" },
+    ],
+    missaoFoto: "Registre-se fazendo a pose do herói que escala paredes.",
+  },
+];
