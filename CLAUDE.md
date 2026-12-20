@@ -120,6 +120,7 @@ A ideia é criar uma experiência de suspense: ela fica curiosa e um pouco tensa
 
 ## Modo de teste
 - `?teste=1`: cronômetro de 2 minutos, alerta nos últimos 30 segundos (progresso salvo numa chave separada).
+- `?teste=1&duracao=30`: cronômetro com a duração em segundos (aqui, 30 s), alerta no último terço. Só vale junto com `teste=1` e só no momento de iniciar o desafio.
 - `?reset=1`: apaga o progresso salvo (e as fotos guardadas) e volta ao início (pode combinar: `?teste=1&reset=1`).
 - `?etapa=enigmas`: vai direto para o início dos enigmas (nome "Teste" se não houver nome salvo). `?etapa=enigma-4`: vai direto para um enigma. `?etapa=carro`: registro no carro.
 - Duração e alerta ficam em `CONFIG.duracaoDesafio1` e `CONFIG.alertaFinal` (em `js/app.js`).

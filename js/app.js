@@ -20,6 +20,9 @@
   const parametros = new URLSearchParams(window.location.search);
   const MODO_TESTE = parametros.get("teste") === "1";
   const MINUTO = 60 * 1000;
+  // Só no modo teste: ?duracao=30 deixa a ampulheta com 30 segundos (alerta no último terço)
+  const DURACAO_TESTE = MODO_TESTE ? Number(parametros.get("duracao")) : 0;
+  const duracaoTesteValida = DURACAO_TESTE > 0 && DURACAO_TESTE <= 24 * 60 * 60;
 
   const CONFIG = {
     sequencia: [
@@ -28,8 +31,10 @@
       // Parte 3 (navegação explícita): missao, camera, enigmasInicio, enigma, correto, final, galeria
     ],
     // Primeiro desafio: duração total e início do alerta final
-    duracaoDesafio1: MODO_TESTE ? 2 * MINUTO : 90 * MINUTO,
-    alertaFinal: MODO_TESTE ? 0.5 * MINUTO : 10 * MINUTO,
+    duracaoDesafio1: duracaoTesteValida ? DURACAO_TESTE * 1000
+      : MODO_TESTE ? 2 * MINUTO : 90 * MINUTO,
+    alertaFinal: duracaoTesteValida ? Math.round(DURACAO_TESTE / 3) * 1000
+      : MODO_TESTE ? 0.5 * MINUTO : 10 * MINUTO,
     chaveProgresso: MODO_TESTE ? "pedido-progresso-teste" : "pedido-progresso",
     tempos: {
       carregamento: 3500,       // duração mínima da barra de 0% a 100%
