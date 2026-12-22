@@ -114,7 +114,7 @@ A ideia é criar uma experiência de suspense: ela fica curiosa e um pouco tensa
 - Sem câmera (negada, sem suporte ou sem HTTPS): **[ Usar a câmera do celular ]** (`<input type="file" accept="image/*" capture="user">`) e **[ Pular registro ]** (etapa fica sem foto).
 - Moldura gravada no `<canvas>`: foto (espelhada na câmera frontal), moldura fina dourada e faixa escura com `Tributo [nome]` (Cinzel dourado) e `No carro · dd/mm/aaaa · hh:mm` / `Enigma X · ...` (monoespaçada). Espera as fontes antes de desenhar. JPEG ~0.85, lado maior ~1600px.
 - **Salvar na galeria:** `navigator.share({ files })` quando `canShare` aceitar (iPhone: "Salvar imagem"); senão, link `download` (`tributo-enigma-3.jpg`). Cancelar o compartilhar não mostra erro.
-- Cada foto fica no **IndexedDB** (chaves `carro`, `enigma-1` ... `enigma-6`; tirar de novo substitui). Se o IndexedDB falhar, o fluxo segue e só a galeria fica sem a foto.
+- Cada foto fica no **IndexedDB** (chaves `carro`, `enigma-1` ... `enigma-6`; tirar de novo substitui), guardada como `{ tipo, dados: ArrayBuffer }` e não como Blob (o Safari do iPhone pode falhar sem aviso ao guardar Blob). Também fica uma cópia na memória durante a visita. Se o IndexedDB falhar, o fluxo segue e a galeria mostra só as fotos da visita atual.
 
 ## Progresso salvo (parte 3)
 - `localStorage` (chave única `pedido-progresso`) guarda `{ etapa, nome, termino, duracao, alerta }`. Etapas: `aviso`, `regra1`–`regra3` (depois do cadastro), `desafio1`, `tempoEsgotado`, `registro-carro`, `enigmas`, `enigma-N-envelope`, `enigma-N-correto`, `enigma-N-foto`, `final`.

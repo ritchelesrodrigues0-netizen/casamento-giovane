@@ -933,6 +933,16 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
+  function paraBytes(blob) {
+    if (blob.arrayBuffer) return blob.arrayBuffer();
+    return new Promise((resolve, reject) => {
+      const leitor = new FileReader();
+      leitor.onload = () => resolve(leitor.result);
+      leitor.onerror = () => reject(leitor.error);
+      leitor.readAsArrayBuffer(blob);
+    });
+  }
+
   // ---------- Fotos guardadas no celular (IndexedDB) ----------
   // Chaves: carro, enigma-1 ... enigma-6.
   // Qualquer falha devolve null e o fluxo segue normalmente.
@@ -965,14 +975,27 @@
         return null;
       }
     },
-    salvar(chave, blob) {
-      return this.operar("readwrite", (loja) => loja.put(blob, this.prefixo + chave));
+    // Cópia na memória: mesmo se o IndexedDB falhar, a galeria mostra as fotos desta visita
+    memoria: {},
+    // O Safari do iPhone pode falhar (sem aviso) ao guardar um Blob no IndexedDB.
+    // Por isso a foto é guardada como bytes (ArrayBuffer) e vira Blob de novo ao ler.
+    async salvar(chave, blob) {
+      this.memoria[chave] = blob;
+      try {
+        const dados = await paraBytes(blob);
+        await this.operar("readwrite", (loja) =>
+          loja.put({ tipo: blob.type || "image/jpeg", dados: dados }, this.prefixo + chave)
+        );
+      } catch (e) { /* fica só a cópia na memória */ }
     },
     async ler(chave) {
       const valor = await this.operar("readonly", (loja) => loja.get(this.prefixo + chave));
-      return valor || null;
+      if (valor && valor.dados) return new Blob([valor.dados], { type: valor.tipo || "image/jpeg" });
+      if (valor instanceof Blob) return valor; // fotos guardadas pela versão anterior
+      return this.memoria[chave] || null;
     },
     apagarTudo() {
+      this.memoria = {};
       return this.operar("readwrite", (loja) => loja.clear());
     },
   };
