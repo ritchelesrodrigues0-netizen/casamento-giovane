@@ -587,6 +587,7 @@
         video.srcObject = camera.fluxo;
         video.classList.toggle("espelhado", estado.camera === "user");
         video.play().catch(() => {});
+        ajustarQuadroCamera(); // se o vídeo já tiver tamanho (ex.: voltou da missão)
       },
       sair() {
         camera.parar();
@@ -784,6 +785,21 @@
     } finally {
       botao.disabled = false;
     }
+  }
+
+  // Ajusta o quadro da prévia à proporção real da câmera (sem cortar = sem "zoom")
+  function ajustarQuadroCamera() {
+    const tela = secao("camera");
+    const video = tela.querySelector(".camera-video");
+    const area = tela.querySelector(".camera-area");
+    const quadro = tela.querySelector(".camera-quadro");
+    if (!video.videoWidth || !video.videoHeight) return;
+    const estilo = getComputedStyle(area);
+    const largura = area.clientWidth;
+    const altura = area.clientHeight - parseFloat(estilo.paddingTop || 0);
+    const escala = Math.min(largura / video.videoWidth, altura / video.videoHeight);
+    quadro.style.width = Math.floor(video.videoWidth * escala) + "px";
+    quadro.style.height = Math.floor(video.videoHeight * escala) + "px";
   }
 
   async function virarCamera() {
@@ -1237,6 +1253,14 @@
     visor.addEventListener("close", () => {
       const botao = secao("correto").querySelector('[data-acao="ampliar-local"]');
       if (estado.telaAtual === "correto") botao.focus();
+    });
+
+    // Prévia da câmera: refaz o quadro quando o vídeo começa, muda de tamanho ou a tela gira
+    const videoCamera = secao("camera").querySelector(".camera-video");
+    videoCamera.addEventListener("loadedmetadata", ajustarQuadroCamera);
+    videoCamera.addEventListener("resize", ajustarQuadroCamera);
+    window.addEventListener("resize", () => {
+      if (estado.telaAtual === "camera") ajustarQuadroCamera();
     });
 
     secao("missao").querySelector("#foto-arquivo").addEventListener("change", async (e) => {

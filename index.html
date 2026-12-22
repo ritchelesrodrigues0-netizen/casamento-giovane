@@ -184,8 +184,13 @@
 
     <!-- Câmera dentro do site -->
     <section class="tela tela-camera" data-tela="camera" aria-hidden="true">
-      <video class="camera-video" playsinline muted autoplay></video>
-      <div class="mira" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <!-- A prévia mostra a imagem inteira da câmera (o mesmo enquadramento da foto salva) -->
+      <div class="camera-area">
+        <div class="camera-quadro">
+          <video class="camera-video" playsinline muted autoplay></video>
+          <div class="mira" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        </div>
+      </div>
       <div class="camera-controles">
         <button type="button" class="botao-icone" data-acao="camera-voltar">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5 L8 12 L15 19"/></svg>
