@@ -47,6 +47,7 @@ window.TEXTOS = {
   regra3: {
     titulo: "Regra 3",
     texto: "Cumpra tudo dentro do limite de tempo.",
+    aviso: "Não feche esta página. A Capital não perdoa quem abandona os Jogos.",
     botao: "Iniciar o primeiro desafio",
   },
 
@@ -80,6 +81,7 @@ window.TEXTOS = {
     salvar: "Salvar na galeria",
     continuar: "Continuar",
     proximoEnigma: "Próximo enigma",
+    concluidos: "Desafios concluídos", // botão da missão do 6º enigma
     altFoto: "Foto do registro com a moldura do tributo",
   },
 
@@ -109,19 +111,24 @@ window.TEXTOS = {
   enigma: {
     contador: "Enigma {n} de {total}",
     abrirEnvelope: "Abrir envelope",
-    erro: "Resposta errada. A Capital está observando.",
+    erro: "Resposta errada. A Capital está observando. Tente novamente.",
   },
 
+  // A foto e o nome do local vêm de "foto" e "nomeLocal" em cada enigma (abaixo)
   correto: {
     titulo: "Correto.",
-    texto: "Siga para o local. Quando chegar, registre sua presença.",
+    instrucao: "Mostre esta imagem ao motorista para seguir até o local.",
+    chegar: "Quando chegar, registre sua presença.",
     botao: "Cheguei",
+    altFoto: "Foto do local: {local}",
+    ampliar: "Ampliar a foto do local: {local}",
+    fechar: "Fechar",
   },
 
-  // Final da parte 3 (provisório, até o lugar final ser definido)
+  // Final dos enigmas ({nome} vira o nome digitado)
   final: {
-    texto: "Todos os enigmas foram decifrados.",
-    aguarde: "Aguarde novas instruções...",
+    titulo: "Parabéns, Tributo {nome}.",
+    texto: "Você concluiu todos os enigmas. Volte para o carro e siga para o seu prêmio final.",
     verRegistros: "Ver registros",
   },
 
@@ -138,12 +145,16 @@ window.TEXTOS = {
 /*
  * Os 6 enigmas, na ordem em que aparecem.
  * - local: só para identificar (não aparece na tela)
+ * - foto: foto do lugar, mostrada ao motorista na tela "Correto" (arquivos em img/locais/)
+ * - nomeLocal: nome do lugar, embaixo da foto
  * - alternativas: marque a certa com correta: true (a ordem é embaralhada na tela)
  * - missaoFoto: o que ela deve fazer na foto ao chegar no lugar
  */
 window.ENIGMAS = [
   {
     local: "Praça do primeiro beijo",
+    foto: "img/locais/praca.jpg",
+    nomeLocal: "Praça",
     texto:
       "Sou um espaço aberto, mas guardo um segredo eternizado no tempo. Não tenho paredes, mas fui testemunha do primeiro capítulo da nossa história de amor, marcado por um momento de timidez e uma grande vergonha. Para me encontrar, basta lembrar onde nasceu o nosso primeiro beijo.",
     alternativas: [
@@ -153,10 +164,12 @@ window.ENIGMAS = [
       { texto: "No carro" },
     ],
     missaoFoto:
-      "Encontre o ponto exato onde tudo começou e registre-se ali, com o sorriso mais tímido que conseguir.",
+      "Encontre o ponto exato onde tudo começou e registre-se ali, com o sorriso mais magnífico de todos.",
   },
   {
     local: "Pizzaria Mão na Roda",
+    foto: "img/locais/pizzaria.jpg",
+    nomeLocal: "Pizzaria Mão na Roda",
     texto:
       "Naquela noite, carregava comigo algo que não escolhi sozinho, mas que veio de alguém especial. Entre aromas que vêm do forno e sabores divididos, sou feita de círculos, mas não sou uma aliança. Carrego diferentes sabores. Onde foi?",
     alternativas: [
@@ -165,10 +178,12 @@ window.ENIGMAS = [
       { texto: "No boliche" },
       { texto: "Na casa da sua irmã" },
     ],
-    missaoFoto: "Registre-se em frente à pizzaria, fazendo um círculo com as mãos.",
+    missaoFoto: "Registre-se em frente à pizzaria, fazendo a pose mais deslumbrante.",
   },
   {
     local: "Sushi",
+    foto: "img/locais/sushi.jpg",
+    nomeLocal: "Kiga Sushi",
     texto:
       "Estive presente em um momento em que matei sua fome e deixei você mais tranquila. Não sou pizza, nem hambúrguer. Venho do Japão e costumo ser uma das suas comidas favoritas. Consegue descobrir onde foi?",
     alternativas: [
@@ -177,10 +192,12 @@ window.ENIGMAS = [
       { texto: "Restaurante mexicano" },
       { texto: "Sorveteria" },
     ],
-    missaoFoto: "Registre-se em frente ao restaurante, segurando hashis imaginários.",
+    missaoFoto: "Registre-se em frente ao restaurante, fazendo um coração coreano.",
   },
   {
     local: "Catedral",
+    foto: "img/locais/catedral.jpg",
+    nomeLocal: "Catedral",
     texto:
       "Existe um cantinho no meio de uma cidade onde um momento se transformou em magia, como borboletas no estômago deixando um frio na barriga. Foi ali que algo muito especial chegou até você. Um presente único, acompanhado de carinho, mostrando o brilho no seu olhar e exalando o brilho do seu novo cheiro. Consegue descobrir onde foi?",
     alternativas: [
@@ -193,6 +210,8 @@ window.ENIGMAS = [
   },
   {
     local: "Tabajara",
+    foto: "img/locais/tabajara.jpg",
+    nomeLocal: "Churrascaria Tabajara",
     texto:
       "Em uma noite em que o frio se fazia presente, dois corações aquecidos pelo amor procuravam abrigo em um lugar especial para matar a fome. Entre conversas e olhares apaixonados, havia um detalhe curioso que poucos restaurantes oferecem: até mesmo no banheiro existia um pequeno cuidado para os visitantes. Uma pista talvez esteja escondida naquele líquido refrescante que deixava o sorriso ainda mais agradável. Você consegue descobrir que lugar guarda essa lembrança?",
     alternativas: [
@@ -205,6 +224,8 @@ window.ENIGMAS = [
   },
   {
     local: "Cinema",
+    foto: "img/locais/cinema.jpg",
+    nomeLocal: "Cinema do shopping",
     texto:
       "Um pequeno gesto foi feito e, de repente, um grande homem se tornou uma aranha, escalando obstáculos que pareciam impossíveis. Bastou uma única vez para ser dita para que essa cena acontecesse. Uma lembrança um tanto inusitada, mas impossível de esquecer. Consegue descobrir onde tudo aconteceu?",
     alternativas: [

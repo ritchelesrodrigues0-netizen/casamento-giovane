@@ -48,6 +48,7 @@
   --dur-envelope: 1200ms;        /* abertura completa do envelope */
   --tam-registrar: 76px;         /* botão redondo da câmera */
   --tam-mira: 28px;              /* cantos da mira da câmera */
+  --altura-foto-local: min(32dvh, 240px); /* foto do local na tela "Correto" */
 
   /* Área visível (atualizada pelo JS com visualViewport) */
   --vv-altura: 100dvh;
@@ -337,6 +338,31 @@ html.teclado-aberto [data-tela="cadastro"] .titulo { font-size: var(--fs-texto);
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--cor-dourado);
+}
+
+/* Linhas que aparecem junto com o botão (ex.: aviso da Regra 3) */
+.revelavel { transition: opacity var(--dur-fade) ease, visibility 0s; }
+.revelavel.oculto {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--dur-fade) ease, visibility 0s linear var(--dur-fade);
+}
+
+/* Regra 3: texto da regra + aviso em vermelho logo abaixo */
+.regra-com-aviso {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--esp-3);
+}
+.aviso-regra {
+  /* mesma largura e alinhamento do texto da regra (não alarga a coluna) */
+  width: 0;
+  min-width: 100%;
+  font-size: var(--fs-pequeno);
+  line-height: 1.5;
+  color: var(--cor-vermelho-texto); /* contraste ~4.8:1 */
+  text-align: left;
 }
 
 /* Texto com mais de uma linha (Tela 11) */
@@ -721,8 +747,102 @@ label.botao {
   stroke-linejoin: round;
 }
 
+/* Tela "Correto": tudo cabe no iPhone SE, com o botão sempre visível */
+.conteudo-correto { gap: var(--esp-3); }
+.correto-topo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.conteudo-correto .icone-check { width: var(--esp-5); height: var(--esp-5); }
+.correto-instrucao { text-align: center; }
+
+.local {
+  width: 100%;
+  max-width: 320px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.local-ampliar {
+  appearance: none;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--cor-dourado); /* moldura fina dourada, como nas fotos */
+  border-radius: var(--raio);
+  background: var(--cor-papel);
+  cursor: zoom-in;
+  touch-action: manipulation;
+}
+.local-ampliar:focus-visible { outline: 2px solid var(--cor-dourado); outline-offset: 3px; }
+.local-foto {
+  display: block;
+  width: 100%;
+  height: var(--altura-foto-local);
+  object-fit: cover;
+}
+.local-nome {
+  font-family: var(--fonte-titulo);
+  font-weight: 600;
+  font-size: var(--fs-texto);
+  letter-spacing: 0.06em;
+  color: var(--cor-dourado);
+}
+/* Sem imagem: some a foto e o nome fica em destaque */
+.local.sem-foto .local-ampliar { display: none; }
+.local.sem-foto .local-nome {
+  font-size: var(--fs-titulo);
+  padding: var(--esp-3) 0;
+  border-top: 1px solid var(--cor-vermelho);
+  border-bottom: 1px solid var(--cor-vermelho);
+}
+
+/* Foto do local em tela cheia */
+.visor {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+}
+.visor::backdrop { background: var(--cor-fundo); }
+.visor[open] { position: fixed; inset: 0; z-index: 20; }
+.visor-caixa {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+  padding-bottom: max(var(--esp-4), env(safe-area-inset-bottom));
+}
+.visor-foto {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  object-fit: contain;
+}
+.visor-nome {
+  font-family: var(--fonte-titulo);
+  font-weight: 600;
+  font-size: var(--fs-texto);
+  letter-spacing: 0.06em;
+  color: var(--cor-dourado);
+  text-align: center;
+}
+
 /* ---------- Final e galeria ---------- */
-.final-texto { text-align: center; }
+.final-titulo { text-align: center; }
 
 .tela-rolavel {
   align-items: flex-start;

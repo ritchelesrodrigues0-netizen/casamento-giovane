@@ -106,7 +106,10 @@
     <section class="tela" data-tela="regra3" aria-hidden="true">
       <div class="conteudo">
         <h2 class="titulo-pequeno" data-texto="regra3.titulo"></h2>
-        <p class="texto-mensagem" data-digitar></p>
+        <div class="regra-com-aviso">
+          <p class="texto-mensagem" data-digitar></p>
+          <p class="aviso-regra revelavel oculto" data-revelar data-texto="regra3.aviso"></p>
+        </div>
         <button type="button" class="botao oculto" data-acao="continuar" data-texto="regra3.botao"></button>
       </div>
     </section>
@@ -241,26 +244,34 @@
       </div>
     </section>
 
-    <!-- Correto -->
+    <!-- Correto: foto do local para mostrar ao motorista -->
     <section class="tela" data-tela="correto" aria-hidden="true">
-      <div class="conteudo">
-        <svg class="icone-check" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-          <circle cx="24" cy="24" r="22"/>
-          <path d="M14 24.5 L21 31.5 L34 17"/>
-        </svg>
-        <h2 class="titulo-pequeno" data-texto="correto.titulo"></h2>
-        <p class="texto-mensagem" data-digitar></p>
+      <div class="conteudo conteudo-correto">
+        <div class="correto-topo">
+          <svg class="icone-check" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <circle cx="24" cy="24" r="22"/>
+            <path d="M14 24.5 L21 31.5 L34 17"/>
+          </svg>
+          <h2 class="titulo-pequeno" data-texto="correto.titulo"></h2>
+        </div>
+        <p class="texto-mensagem correto-instrucao" data-digitar></p>
+        <figure class="local">
+          <button type="button" class="local-ampliar" data-acao="ampliar-local">
+            <img class="local-foto" loading="eager" decoding="async" alt="">
+          </button>
+          <figcaption class="local-nome"></figcaption>
+        </figure>
+        <p class="texto-sistema revelavel oculto" data-revelar data-texto="correto.chegar"></p>
         <button type="button" class="botao oculto" data-acao="continuar" data-texto="correto.botao"></button>
       </div>
     </section>
 
-    <!-- Final da parte 3 (provisório: substituir quando o lugar final for definido) -->
+    <!-- Final dos enigmas -->
     <section class="tela" data-tela="final" aria-hidden="true">
       <div class="conteudo">
-        <p class="texto-mensagem final-texto" data-texto="final.texto"></p>
-        <p class="texto-sistema" data-texto="final.aguarde"></p>
-        <div class="pontinhos" aria-hidden="true"><span></span><span></span><span></span></div>
-        <button type="button" class="botao botao-secundario" data-acao="ver-registros" data-texto="final.verRegistros"></button>
+        <h2 class="titulo final-titulo"></h2>
+        <p class="texto-mensagem final-texto" data-digitar></p>
+        <button type="button" class="botao botao-secundario oculto" data-acao="ver-registros" data-texto="final.verRegistros"></button>
       </div>
     </section>
 
@@ -275,6 +286,15 @@
     </section>
 
   </main>
+
+  <!-- Foto do local em tela cheia (para mostrar ao motorista) -->
+  <dialog class="visor" aria-labelledby="visor-nome">
+    <div class="visor-caixa">
+      <img class="visor-foto" alt="">
+      <p id="visor-nome" class="visor-nome"></p>
+      <button type="button" class="botao" data-acao="fechar-visor" data-texto="correto.fechar"></button>
+    </div>
+  </dialog>
 
   <div class="aviso-girar" aria-hidden="true">
     <p class="texto-sistema" data-texto="avisoGirar"></p>

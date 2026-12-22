@@ -35,7 +35,9 @@
       : MODO_TESTE ? 2 * MINUTO : 90 * MINUTO,
     alertaFinal: duracaoTesteValida ? Math.round(DURACAO_TESTE / 3) * 1000
       : MODO_TESTE ? 0.5 * MINUTO : 10 * MINUTO,
-    chaveProgresso: MODO_TESTE ? "pedido-progresso-teste" : "pedido-progresso",
+    // Uma chave só, com ou sem ?teste=1: reabrir sem os parâmetros não perde o progresso.
+    // Só ?reset=1 apaga.
+    chaveProgresso: "pedido-progresso",
     tempos: {
       carregamento: 3500,       // duração mínima da barra de 0% a 100%
       pausaApos100: 500,        // fica em 100% um instante antes de avançar
@@ -64,12 +66,15 @@
     telaAtual: null,
     nome: null,
     termino: null,     // horário (ms) em que o primeiro desafio acaba
+    duracao: null,     // duração do desafio iniciado (ms): vale mesmo se reabrir sem ?teste=1
+    alerta: null,      // início do alerta final do desafio iniciado (ms)
     retomando: false,  // true quando a página foi reaberta no meio do fluxo
     enigmaAtual: 0,    // índice no array ENIGMAS (0 a 5)
     fotoEtapa: null,   // "carro" ou "enigma-N": qual registro está sendo feito
     fotoBlob: null,    // última foto com moldura (para salvar/mostrar)
     missaoModo: null,  // "pedir" | "alternativa" | "pronta"
     camera: "user",    // "user" (frontal) ou "environment" (traseira)
+    finalVisto: false, // a mensagem final já foi digitada (voltar da galeria não digita de novo)
   };
   window.estado = estado;
 
@@ -129,14 +134,20 @@
       try {
         localStorage.setItem(
           CONFIG.chaveProgresso,
-          JSON.stringify({ etapa: etapa, nome: estado.nome, termino: estado.termino })
+          JSON.stringify({
+            etapa: etapa,
+            nome: estado.nome,
+            termino: estado.termino,
+            duracao: estado.duracao,
+            alerta: estado.alerta,
+          })
         );
       } catch (e) { /* sem armazenamento: segue só nesta sessão */ }
     },
     apagar() {
       try {
         localStorage.removeItem("pedido-progresso");
-        localStorage.removeItem("pedido-progresso-teste");
+        localStorage.removeItem("pedido-progresso-teste"); // chave antiga do modo teste
       } catch (e) { /* nada a apagar */ }
     },
   };
@@ -208,7 +219,7 @@
 
   function desenharDesafio1(restante) {
     const tela = secao("desafio1");
-    const decorrido = 1 - restante / CONFIG.duracaoDesafio1;
+    const decorrido = 1 - restante / (estado.duracao || CONFIG.duracaoDesafio1);
     const p = Math.min(1, Math.max(0, decorrido));
 
     // Areia: em cima baixa de y=26 até o gargalo (y=80); embaixo sobe de y=146 até y=100
@@ -223,7 +234,7 @@
     tela.querySelector(".fio").setAttribute("y2", yBaixo.toFixed(2));
 
     tela.querySelector(".ampulheta").classList.toggle("parada", restante === 0);
-    tela.classList.toggle("alerta", restante <= CONFIG.alertaFinal);
+    tela.classList.toggle("alerta", restante <= (estado.alerta || CONFIG.alertaFinal));
 
     const texto = formatarTempo(restante);
     if (texto !== cronometro.ultimoTexto) {
@@ -368,10 +379,12 @@
     return {
       async entrar(tela) {
         const botao = tela.querySelector('[data-acao="continuar"]');
-        botao.classList.add("oculto"); // telas reutilizadas começam sem o botão
+        // Botão e linhas extras ([data-revelar]) aparecem quando o texto termina
+        const revelar = [botao].concat(Array.from(tela.querySelectorAll("[data-revelar]")));
+        revelar.forEach((el) => el.classList.add("oculto")); // telas reutilizadas começam sem eles
         await digitar(tela.querySelector("[data-digitar]"), obterTexto());
         await esperar(CONFIG.tempos.pausaAntesBotao);
-        botao.classList.remove("oculto");
+        revelar.forEach((el) => el.classList.remove("oculto"));
         botao.addEventListener(
           "click",
           () => {
@@ -387,8 +400,20 @@
   }
 
   function iniciarDesafio1() {
-    estado.termino = Date.now() + CONFIG.duracaoDesafio1;
+    estado.duracao = CONFIG.duracaoDesafio1;
+    estado.alerta = CONFIG.alertaFinal;
+    estado.termino = Date.now() + estado.duracao;
     progresso.salvar("desafio1");
+  }
+
+  // Aviso e regras: grava a etapa ao entrar (fechar a aba aqui volta para a mesma regra)
+  function telaComEtapa(nome, definicao) {
+    return {
+      entrar(tela) {
+        progresso.salvar(nome);
+        return definicao.entrar(tela);
+      },
+    };
   }
 
   const TELAS = {
@@ -501,10 +526,10 @@
       },
     },
 
-    aviso: telaTextoComBotao(() => comNome(TEXTOS.aviso.texto)),
-    regra1: telaTextoComBotao(() => TEXTOS.regra1.texto),
-    regra2: telaTextoComBotao(() => TEXTOS.regra2.texto),
-    regra3: telaTextoComBotao(() => TEXTOS.regra3.texto, iniciarDesafio1),
+    aviso: telaComEtapa("aviso", telaTextoComBotao(() => comNome(TEXTOS.aviso.texto))),
+    regra1: telaComEtapa("regra1", telaTextoComBotao(() => TEXTOS.regra1.texto)),
+    regra2: telaComEtapa("regra2", telaTextoComBotao(() => TEXTOS.regra2.texto)),
+    regra3: telaComEtapa("regra3", telaTextoComBotao(() => TEXTOS.regra3.texto, iniciarDesafio1)),
 
     desafio1: {
       async entrar(tela) {
@@ -579,14 +604,42 @@
       },
     },
 
-    correto: telaTextoComBotao(
-      () => TEXTOS.correto.texto,
-      () => irParaEtapa("enigma-" + (estado.enigmaAtual + 1) + "-foto")
-    ),
+    // Correto: instrução para mostrar a foto do local ao motorista
+    correto: (function () {
+      const base = telaTextoComBotao(
+        () => TEXTOS.correto.instrucao,
+        () => irParaEtapa("enigma-" + (estado.enigmaAtual + 1) + "-foto")
+      );
+      return {
+        entrar(tela) {
+          prepararLocal(tela);
+          return base.entrar(tela);
+        },
+        sair() {
+          fecharVisor();
+        },
+      };
+    })(),
 
-    // Provisória: trocar quando o lugar final for definido
+    // Final dos enigmas: parabéns + volta para o carro
     final: {
-      entrar() {},
+      async entrar(tela) {
+        const titulo = tela.querySelector(".final-titulo");
+        const texto = tela.querySelector(".final-texto");
+        const botao = tela.querySelector('[data-acao="ver-registros"]');
+        titulo.textContent = comNome(TEXTOS.final.titulo);
+        if (estado.finalVisto) {
+          // Voltando da galeria: mostra tudo direto
+          texto.textContent = TEXTOS.final.texto;
+          botao.classList.remove("oculto");
+          return;
+        }
+        botao.classList.add("oculto");
+        await digitar(texto, TEXTOS.final.texto);
+        estado.finalVisto = true;
+        await esperar(CONFIG.tempos.pausaAntesBotao);
+        botao.classList.remove("oculto");
+      },
     },
 
     galeria: {
@@ -649,7 +702,9 @@
       ? preencher(TEXTOS.registro.tituloEnigma, { n: n })
       : TEXTOS.registro.tituloCarro;
     tela.querySelector('[data-acao="seguir"]').textContent =
-      n && n < ENIGMAS.length ? TEXTOS.registro.proximoEnigma : TEXTOS.registro.continuar;
+      !n ? TEXTOS.registro.continuar
+        : n < ENIGMAS.length ? TEXTOS.registro.proximoEnigma
+        : TEXTOS.registro.concluidos;
     tela.querySelector(".missao-permissao").hidden = cameraJaPedida();
     tela.querySelector('[data-acao="abrir-camera"]').disabled = false;
   }
@@ -879,11 +934,11 @@
   }
 
   // ---------- Fotos guardadas no celular (IndexedDB) ----------
-  // Chaves: carro, enigma-1 ... enigma-6 (no modo teste, com prefixo "teste:").
+  // Chaves: carro, enigma-1 ... enigma-6.
   // Qualquer falha devolve null e o fluxo segue normalmente.
   const fotosDB = {
     banco: null,
-    prefixo: MODO_TESTE ? "teste:" : "",
+    prefixo: "", // mesmo lugar com ou sem ?teste=1 (só ?reset=1 apaga)
     abrir() {
       if (this.banco) return this.banco;
       this.banco = new Promise((resolve, reject) => {
@@ -968,6 +1023,7 @@
     const palcoEnvelope = tela.querySelector(".palco-envelope");
     const palcoCarta = tela.querySelector(".palco-carta");
     botao.disabled = true;
+    precarregarFoto(enigma); // a foto do local já fica pronta para a tela "Correto"
 
     if (movimentoReduzido.matches) {
       // Movimento reduzido: só um fade, direto para a carta
@@ -1031,6 +1087,66 @@
     });
   }
 
+  // ---------- Foto do local (tela "Correto") ----------
+  const fotosPrecarregadas = {};
+  function precarregarFoto(enigma) {
+    if (!enigma || !enigma.foto || fotosPrecarregadas[enigma.foto]) return;
+    const img = new Image();
+    img.src = enigma.foto;
+    fotosPrecarregadas[enigma.foto] = img; // guarda a referência para não ser descartada
+  }
+
+  function prepararLocal(tela) {
+    const enigma = ENIGMAS[estado.enigmaAtual] || {};
+    const nome = enigma.nomeLocal || enigma.local || "";
+    const local = tela.querySelector(".local");
+    const img = tela.querySelector(".local-foto");
+    tela.querySelector(".local-nome").textContent = nome;
+    local.classList.toggle("sem-foto", !enigma.foto);
+    img.onerror = () => local.classList.add("sem-foto"); // sem imagem: só o nome, em destaque
+    img.onload = () => local.classList.remove("sem-foto");
+    img.alt = preencher(TEXTOS.correto.altFoto, { local: nome });
+    if (enigma.foto) img.src = enigma.foto;
+    else img.removeAttribute("src");
+    tela.querySelector('[data-acao="ampliar-local"]').setAttribute(
+      "aria-label", preencher(TEXTOS.correto.ampliar, { local: nome })
+    );
+  }
+
+  // Tela cheia para mostrar ao motorista
+  function abrirVisor() {
+    const enigma = ENIGMAS[estado.enigmaAtual] || {};
+    const local = secao("correto").querySelector(".local");
+    if (!enigma.foto || local.classList.contains("sem-foto")) return;
+    const visor = document.querySelector(".visor");
+    const img = visor.querySelector(".visor-foto");
+    img.src = enigma.foto;
+    img.alt = preencher(TEXTOS.correto.altFoto, { local: enigma.nomeLocal || "" });
+    visor.querySelector(".visor-nome").textContent = enigma.nomeLocal || "";
+    if (typeof visor.showModal === "function") visor.showModal();
+    else visor.setAttribute("open", "");
+    visor.querySelector('[data-acao="fechar-visor"]').focus();
+  }
+
+  // O toque caiu na parte visível da foto (descontando as faixas do object-fit: contain)?
+  function toqueNaFoto(img, e) {
+    const caixa = img.getBoundingClientRect();
+    if (!img.naturalWidth) return false;
+    const escala = Math.min(caixa.width / img.naturalWidth, caixa.height / img.naturalHeight);
+    const w = img.naturalWidth * escala;
+    const h = img.naturalHeight * escala;
+    const x = caixa.left + (caixa.width - w) / 2;
+    const y = caixa.top + (caixa.height - h) / 2;
+    return e.clientX >= x && e.clientX <= x + w && e.clientY >= y && e.clientY <= y + h;
+  }
+
+  function fecharVisor() {
+    const visor = document.querySelector(".visor");
+    if (!visor || !visor.hasAttribute("open")) return;
+    if (typeof visor.close === "function") visor.close();
+    else visor.removeAttribute("open");
+  }
+
   // ---------- Galeria ----------
   async function montarGaleria(tela) {
     const lista = tela.querySelector(".linha-tempo");
@@ -1082,8 +1198,22 @@
         case "abrir-envelope": abrirEnvelope(alvo); break;
         case "responder": responder(alvo); break;
         case "ver-registros": irParaTela("galeria"); break;
+        case "ampliar-local": abrirVisor(); break;
+        case "fechar-visor": fecharVisor(); break;
         case "galeria-voltar": irParaTela("final"); break;
       }
+    });
+
+    // Visor: tocar fora da imagem (no fundo escuro) também fecha
+    const visor = document.querySelector(".visor");
+    visor.addEventListener("click", (e) => {
+      if (e.target === visor || e.target.classList.contains("visor-caixa")) return fecharVisor();
+      // Com object-fit: contain, as faixas vazias ao redor da foto ainda são o <img>
+      if (e.target.classList.contains("visor-foto") && !toqueNaFoto(e.target, e)) fecharVisor();
+    });
+    visor.addEventListener("close", () => {
+      const botao = secao("correto").querySelector('[data-acao="ampliar-local"]');
+      if (estado.telaAtual === "correto") botao.focus();
     });
 
     secao("missao").querySelector("#foto-arquivo").addEventListener("change", async (e) => {
@@ -1173,6 +1303,8 @@
       const anterior = progresso.ler();
       estado.nome = (anterior && anterior.nome) || "Teste";
       estado.termino = anterior && anterior.termino;
+      estado.duracao = anterior && anterior.duracao;
+      estado.alerta = anterior && anterior.alerta;
       const tela = telaDaEtapa(etapa);
       if (tela) {
         progresso.salvar(etapa);
@@ -1186,7 +1318,14 @@
 
     estado.nome = salvo.nome || null;
     estado.termino = typeof salvo.termino === "number" ? salvo.termino : null;
+    estado.duracao = typeof salvo.duracao === "number" ? salvo.duracao : null;
+    estado.alerta = typeof salvo.alerta === "number" ? salvo.alerta : null;
     estado.retomando = true;
+
+    // Aviso e regras (nome já registrado): volta para a mesma tela
+    if (["aviso", "regra1", "regra2", "regra3"].includes(salvo.etapa) && estado.nome) {
+      return salvo.etapa;
+    }
 
     if (salvo.etapa === "desafio1" && estado.termino) {
       return estado.termino > Date.now() ? "desafio1" : "tempoEsgotado";
