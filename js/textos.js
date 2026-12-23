@@ -228,7 +228,7 @@ window.ENIGMAS = [
       { texto: "Pastelaria" },
       { texto: "Restaurante Colonial" },
     ],
-    missaoFoto: "Registre-se como se estivesse se protegendo do frio daquela noite.",
+    missaoFoto: "Registre-se como se estivéssemos juntos naquela noite tão especial.",
   },
   {
     local: "Cinema",

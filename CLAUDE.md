@@ -93,7 +93,7 @@ A ideia é criar uma experiência de suspense: ela fica curiosa e um pouco tensa
 ### Enigmas (dados, não telas copiadas)
 - Os 6 enigmas ficam no array `ENIGMAS` em `js/textos.js`: `{ local, foto, nomeLocal, texto, alternativas: [{ texto, correta }], missaoFoto }`. Uma única tela (`enigma`) lê o enigma atual.
 - `foto` e `nomeLocal`: foto do lugar (em `img/locais/`: `praca.jpg`, `pizzaria.jpg`, `sushi.jpg`, `catedral.jpg`, `tabajara.jpg`, `cinema.jpg`) e nome mostrado embaixo dela (Praça, Pizzaria Mão na Roda, Kiga Sushi, Catedral, Churrascaria Tabajara, Cinema do shopping).
-- Missões de foto atuais: 1 "...registre-se ali, com o sorriso mais magnífico de todos."; 2 "...em frente à pizzaria, fazendo a pose mais deslumbrante."; 3 "...em frente ao restaurante, fazendo um coração coreano."; 4 a 6 sem mudança.
+- Missões de foto atuais: 1 "...registre-se ali, com o sorriso mais magnífico de todos."; 2 "...em frente à pizzaria, fazendo a pose mais deslumbrante."; 3 "...em frente ao restaurante, fazendo um coração coreano."; 5 "Registre-se como se estivéssemos juntos naquela noite tão especial."; 4 e 6 sem mudança.
 - **Envelope fechado:** "Enigma X de 6" + 6 marcadores (concluídos em dourado). Envelope em SVG + CSS no traço da ampulheta, selo de cera vermelho escuro pulsando. **[ Abrir envelope ]**.
 - **Abertura (~1,2 s, só CSS):** selo some, aba gira (`rotateX`, origem na dobra), carta sobe. Com `prefers-reduced-motion`: só fade.
 - **Carta:** borda fina dourada, fundo `--cor-papel`. Texto com digitação (toque completa). Depois, 4 alternativas como `<button>` de largura total, embaralhadas a cada exibição (letras A–D dadas depois de embaralhar). Se não couber, só a carta rola (`.rolavel`).
