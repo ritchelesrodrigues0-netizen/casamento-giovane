@@ -42,6 +42,7 @@
   --dur-fade: 700ms;
   --dur-rapida: 150ms;
   --dur-areia: 900ms;            /* fio de areia caindo */
+  --dur-convite: 2800ms;         /* "Toque para entrar" piscando devagar */
   --dur-pulso: 2400ms;           /* pulso do alerta final */
   --altura-ampulheta: min(40dvh, 280px);
   --largura-envelope: min(100%, 300px);
@@ -221,6 +222,61 @@ p { margin: 0; }
   color: var(--cor-dourado);
   font-variant-numeric: tabular-nums;
 }
+
+/* Em 100%: "Toque para entrar", com a tela inteira como área de toque */
+.carregamento-status.convite {
+  color: var(--cor-texto);
+  animation: piscar-suave var(--dur-convite) ease-in-out infinite;
+}
+.toque-entrar {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.toque-entrar:focus-visible { outline: 2px solid var(--cor-dourado); outline-offset: -8px; }
+
+/* =========================================================
+   Botão de som (fixo no canto superior direito)
+   ========================================================= */
+.botao-som {
+  appearance: none;
+  position: fixed;
+  top: calc(var(--vv-topo) + max(var(--esp-1), env(safe-area-inset-top)));
+  right: max(var(--esp-1), env(safe-area-inset-right));
+  z-index: 5;
+  width: var(--altura-toque);
+  height: var(--altura-toque);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio);
+  background: transparent;
+  color: var(--cor-dourado);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.botao-som svg {
+  width: var(--esp-4);
+  height: var(--esp-4);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.botao-som .som-corte,
+.botao-som.mudo .som-ondas { display: none; }
+.botao-som.mudo .som-corte { display: inline; }
+.botao-som:focus-visible { outline: 2px solid var(--cor-dourado); outline-offset: -4px; }
 
 /* =========================================================
    Tela 2: três pontinhos
@@ -866,6 +922,12 @@ label.botao {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* A lista rola abaixo do botão de som, sem passar por baixo dele */
+[data-tela="galeria"] {
+  --faixa-som: calc(var(--altura-toque) + var(--esp-2) + env(safe-area-inset-top));
+  top: calc(var(--vv-topo) + var(--faixa-som));
+  height: calc(var(--vv-altura) - var(--faixa-som));
+}
 /* Centraliza quando cabe; quando não cabe, começa do topo e rola */
 .tela-rolavel > .conteudo { margin-top: auto; margin-bottom: auto; }
 .linha-tempo {
@@ -897,6 +959,149 @@ label.botao {
 }
 .linha-tempo .botao { max-width: none; }
 .linha-tempo img { max-height: 60dvh; width: auto; }
+
+/* =========================================================
+   Efeitos (js/efeitos.js; intensidades em CONFIG.efeitos)
+   Camadas fixas: nunca recebem toque. O botão de som (z-index 5)
+   fica acima da vinheta, do batimento e do pulso.
+   ========================================================= */
+.ef-camada {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Vinheta: bordas escuras */
+.ef-vinheta {
+  z-index: 1;
+  opacity: var(--ef-vinheta);
+  background: radial-gradient(ellipse at center, transparent 55%, #000 125%);
+}
+
+/* Granulado: textura fixa, só a posição muda (poucas vezes por segundo) */
+.ef-granulado {
+  z-index: 6;
+  inset: -64px;
+  opacity: var(--ef-granulado);
+  background-repeat: repeat;
+  animation: ef-granulado 1s steps(1) infinite;
+}
+
+/* Cursor desligado em CONFIG.efeitos */
+.ef-sem-cursor .cursor { display: none; }
+
+/* Falha de energia, e o preto que cobre a troca de tela */
+.ef-apagao {
+  z-index: 7;
+  background: #000;
+  opacity: 0;
+  transition: opacity var(--dur-fade) ease;
+}
+.ef-apagao.falhando { transition: none; animation: ef-falha 300ms linear both; }
+.ef-apagao.coberta { transition: none; opacity: 1; }
+
+/* Clarão quando o tempo zera (no máximo 0.7 e menos de 150 ms) */
+.ef-clarao { z-index: 8; background: #fff; opacity: 0; }
+.ef-clarao.acendendo { animation: ef-clarao 130ms linear both; }
+
+/* Linhas de monitor antigo (carregamento) */
+.monitor { display: none; }
+.ef-com-monitor .monitor {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: var(--ef-monitor);
+  background: repeating-linear-gradient(to bottom, rgba(235, 228, 214, 0.09) 0 1px, transparent 1px 4px);
+}
+.monitor-faixa {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22%;
+  background: linear-gradient(to bottom, transparent, rgba(235, 228, 214, 0.11), transparent);
+  transform: translateY(-100%);
+  animation: ef-faixa 6s linear infinite;
+}
+
+/* Glitch: letras sorteadas, com vermelho e dourado separados */
+.ef-letra {
+  position: relative;
+  text-shadow: -2px 0 var(--cor-alerta), 2px 0 var(--cor-dourado);
+}
+
+/* Pulso vermelho nas bordas */
+.ef-pulso {
+  z-index: 2;
+  opacity: 0;
+  box-shadow: inset 0 0 56px 10px var(--cor-vermelho);
+}
+.ef-pulso.pulsando { animation: ef-pulso 2s ease-in-out both; }
+
+/* Areia: o canvas cobre a ampulheta e pulsa junto com ela */
+.ampulheta-caixa { position: relative; }
+.ampulheta-graos {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ef-com-areia .ampulheta .fio { opacity: 0.3; animation: none; }
+.tela-desafio.alerta .ampulheta:not(.parada) + .ampulheta-graos {
+  animation: pulsar var(--dur-pulso) ease-in-out infinite;
+}
+
+/* Batimento: batida dupla, ~70 por minuto. A força fica na opacidade da camada de fora. */
+.ef-batimento { z-index: 1; opacity: 0; transition: opacity 1s linear; }
+.ef-batimento > div { position: absolute; inset: 0; background: #000; opacity: 0; }
+.ef-batimento.batendo > div { animation: ef-batimento 857ms ease-in-out infinite; }
+
+/* Selo rachando antes de abrir */
+.envelope .env-rachaduras { inset: 0; height: 100%; z-index: 1; }
+.envelope .env-rachaduras path {
+  fill: none;
+  stroke: var(--cor-fundo);
+  stroke-width: 1.5;
+  vector-effect: none;           /* senão o tracejado não segue o pathLength */
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+.envelope.rachando .env-rachaduras path {
+  opacity: 1;
+  animation: ef-rachar 300ms ease-out both;
+}
+.envelope.rachando .env-selo { animation-play-state: paused; }
+.envelope.abrindo .env-selo { animation-play-state: running; }
+
+/* Erro e acerto */
+.ef-tremendo { animation: ef-tremer 300ms linear; }
+.correto-topo { position: relative; }
+.anel-acerto {
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--esp-5) / 2);
+  width: var(--esp-5);
+  height: var(--esp-5);
+  border: 1px solid var(--cor-dourado);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.anel-acerto.expandindo { animation: ef-anel 600ms ease-out 400ms; }
+
+/* Faíscas atrás do texto da tela final */
+.final-faiscas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+[data-tela="final"] .conteudo { position: relative; }
 
 /* =========================================================
    Aviso de paisagem (celular deitado)
@@ -967,13 +1172,67 @@ label.botao {
   to { opacity: 1; }
 }
 
+@keyframes ef-granulado {
+  0% { transform: translate(0, 0); }
+  12% { transform: translate(-38px, 22px); }
+  25% { transform: translate(26px, -44px); }
+  37% { transform: translate(-14px, -30px); }
+  50% { transform: translate(48px, 12px); }
+  62% { transform: translate(-52px, -8px); }
+  75% { transform: translate(18px, 50px); }
+  87% { transform: translate(-28px, 40px); }
+}
+/* Apaga, volta, apaga de vez: duas quedas */
+@keyframes ef-falha {
+  0% { opacity: 0; }
+  20%, 35% { opacity: var(--ef-falha); }
+  50%, 65% { opacity: 0.15; }
+  85%, 100% { opacity: 1; }
+}
+@keyframes ef-clarao {
+  0% { opacity: 0; }
+  30%, 70% { opacity: var(--ef-clarao); }
+  100% { opacity: 0; }
+}
+@keyframes ef-faixa {
+  to { transform: translateY(460%); }
+}
+@keyframes ef-pulso {
+  0%, 50%, 100% { opacity: 0; }
+  25% { opacity: var(--ef-pulso); }
+  75% { opacity: calc(var(--ef-pulso) * 0.8); }
+}
+@keyframes ef-batimento {
+  0%, 45%, 100% { opacity: 0; }
+  12% { opacity: 1; }
+  24% { opacity: 0.25; }
+  34% { opacity: 0.7; }
+}
+@keyframes ef-rachar {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes ef-tremer {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(calc(var(--ef-tremor) * -1)); }
+  45% { transform: translateX(var(--ef-tremor)); }
+  70% { transform: translateX(calc(var(--ef-tremor) * -0.6)); }
+  88% { transform: translateX(calc(var(--ef-tremor) * 0.3)); }
+}
+@keyframes ef-anel {
+  0% { opacity: 0.9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(var(--ef-anel)); }
+}
+
 /* Movimento reduzido: sem piscar, fades curtos */
 @media (prefers-reduced-motion: reduce) {
   :root { --dur-fade: 300ms; }
   .pontinhos span { animation: none; opacity: 0.7; }
   .cursor::after { animation: none; }
+  .carregamento-status.convite { animation: none; }
   .tela-desafio.alerta .ampulheta:not(.parada) { animation: none; }
   .env-selo { animation: none; }
+  .monitor-faixa { animation: none; } /* sobram só as linhas paradas */
+  .ampulheta-graos, .final-faiscas { display: none; }
   .palco-carta.entrando { animation: aparecer var(--dur-fade) ease both; }
   .botao-registrar:active::after { transform: none; }
   .botao:active { transform: none; }

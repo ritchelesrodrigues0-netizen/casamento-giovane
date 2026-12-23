@@ -8,6 +8,7 @@ window.TEXTOS = {
 
   carregamento: {
     status: "Inicializando sistema...",
+    entrar: "Toque para entrar",
   },
 
   mensagem1:
@@ -30,6 +31,7 @@ window.TEXTOS = {
   aviso: {
     texto:
       "Atenção, {nome}. Obedeça às regras e você seguirá para as próximas etapas. Quebre as regras e você vira alvo.",
+    fraseAlerta: "Quebre as regras", // quando este trecho é digitado, a borda pulsa em vermelho
     botao: "Ver as regras",
   },
 
@@ -137,6 +139,12 @@ window.TEXTOS = {
     salvar: "Salvar",
     voltar: "Voltar",
     vazia: "Nenhum registro foi feito. O tributo passou sem deixar rastros.",
+  },
+
+  // Botão do canto (lido por leitores de tela)
+  som: {
+    desligar: "Desligar som",
+    ligar: "Ligar som",
   },
 
   avisoGirar: "Gire o celular para a vertical.",

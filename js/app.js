@@ -12,6 +12,8 @@
 
   const TEXTOS = window.TEXTOS;
   const ENIGMAS = window.ENIGMAS || [];
+  const som = window.som; // js/som.js
+  const efeitos = window.efeitos; // js/efeitos.js
 
   // ---------------------------------------------------------
   // Configuração: ordem das telas e tempos (em milissegundos)
@@ -53,6 +55,38 @@
       ladoMaior: 1600,          // tamanho final da foto com moldura (px)
       qualidade: 0.85,          // JPEG
     },
+    // Volumes: 0 (mudo) a 1 (máximo). Durações em segundos.
+    som: {
+      arquivo: "audio/musica.mp3",
+      volumeMusica: 0.15,       // música de fundo
+      volumeFinal: 0.10,        // música na tela "Parabéns"
+      volumeClique: 0.25,       // barulho de digitação
+      fadeInicio: 2,            // entrada da música
+      fadeFinal: 3,             // descida do volume na tela final
+      fadeCurto: 0.4,           // ligar/desligar e voltar para a página
+      crossfade: 1.5,           // emenda entre o fim e o começo da faixa
+      cortarFim: 6,             // a faixa some nos últimos segundos: a emenda pula essa parte
+      cortarInicio: 3,          // e também a entrada silenciosa (só nas repetições)
+      intervaloClique: 35,      // mínimo entre dois cliques (milissegundos)
+    },
+    // Efeitos visuais: "ligado" (true/false) e "intensidade" (o que o número mede está ao lado)
+    efeitos: {
+      granulado: { ligado: true, intensidade: 0.06 },     // opacidade do ruído de filme (0.05 a 0.08)
+      vinheta: { ligado: true, intensidade: 0.5 },        // quanto as bordas escurecem (0 a 1)
+      cursor: { ligado: true, intensidade: 1000 },        // tempo piscando depois do texto (ms)
+      falhaEnergia: { ligado: true, intensidade: 0.95 },  // quanto a tela apaga ao falhar (0 a 1)
+      monitor: { ligado: true, intensidade: 0.5 },        // linhas do carregamento (0 a 1)
+      glitch: { ligado: true, intensidade: 3 },           // deslocamento máximo das letras (px)
+      pulsoVermelho: { ligado: true, intensidade: 0.9 },  // brilho nas bordas (0 a 1)
+      areia: { ligado: true, intensidade: 30 },           // quantidade de grãos (20 a 40)
+      batimento: { ligado: true, intensidade: 0.35 },     // escurecimento no último minuto (antes: metade)
+      clarao: { ligado: true, intensidade: 0.7 },         // opacidade do branco (limitada a 0.7)
+      selo: { ligado: true },                             // rachaduras no selo de cera
+      tremorErro: { ligado: true, intensidade: 5 },       // deslocamento (px)
+      anelAcerto: { ligado: true, intensidade: 3.2 },     // tamanho final do anel (vezes o ícone)
+      vibracao: { ligado: true },                         // Android; o iPhone não vibra pelo site
+      faiscas: { ligado: true, intensidade: 50 },         // quantidade na tela final (40 a 60)
+    },
     digitacao: {
       atrasoInicial: 400,
       msPorLetra: 42,
@@ -74,6 +108,7 @@
     fotoBlob: null,    // última foto com moldura (para salvar/mostrar)
     missaoModo: null,  // "pedir" | "alternativa" | "pronta"
     camera: "user",    // "user" (frontal) ou "environment" (traseira)
+    acabouDeAcertar: false, // o anel do acerto não repete ao reabrir a página
     finalVisto: false, // a mensagem final já foi digitada (voltar da galeria não digita de novo)
   };
   window.estado = estado;
@@ -234,7 +269,9 @@
     tela.querySelector(".fio").setAttribute("y2", yBaixo.toFixed(2));
 
     tela.querySelector(".ampulheta").classList.toggle("parada", restante === 0);
-    tela.classList.toggle("alerta", restante <= (estado.alerta || CONFIG.alertaFinal));
+    const inicioAlerta = estado.alerta || CONFIG.alertaFinal;
+    tela.classList.toggle("alerta", restante <= inicioAlerta);
+    efeitos.desafio({ restante: restante, inicioAlerta: inicioAlerta, nivel: yBaixo });
 
     const texto = formatarTempo(restante);
     if (texto !== cronometro.ultimoTexto) {
@@ -254,7 +291,8 @@
   // Efeito máquina de escrever (reutilizável, retorna Promise)
   // Um toque na tela (ou Enter/Espaço) completa o texto na hora.
   // ---------------------------------------------------------
-  function digitar(el, texto) {
+  // aviso (opcional): { frase, acao } roda a ação quando a frase começa a aparecer.
+  function digitar(el, texto, aviso) {
     return new Promise((resolve) => {
       el.textContent = "";
 
@@ -288,23 +326,38 @@
       let i = 0;
       let timer = null;
       let terminou = false;
+      let avisar = aviso ? aviso.acao : null;
+      const pontoAviso = aviso ? Math.max(0, texto.indexOf(aviso.frase)) : 0;
 
-      function finalizar() {
+      function conferirAviso() {
+        if (!avisar || i <= pontoAviso) return;
+        avisar();
+        avisar = null;
+      }
+
+      // Com evento = ela tocou para completar: o som para na hora
+      function finalizar(evento) {
         if (terminou) return;
         terminou = true;
+        if (evento) som.pararClique();
         clearTimeout(timer);
         alvoToque.removeEventListener("pointerdown", finalizar);
         document.removeEventListener("keydown", aoTeclar);
         digitado.textContent = texto;
         resto.textContent = "";
-        cursor.remove();
+        i = texto.length;
+        conferirAviso();
+        // Terminou sozinho: o cursor ainda pisca um pouco. Com toque, some na hora.
+        if (evento) cursor.remove();
+        else setTimeout(() => cursor.remove(), CONFIG.efeitos.cursor.intensidade);
         resolve();
       }
 
       function aoTeclar(e) {
+        if (e.target.closest && e.target.closest(".botao-som")) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          finalizar();
+          finalizar(e);
         }
       }
 
@@ -312,6 +365,8 @@
         i += 1;
         digitado.textContent = texto.slice(0, i);
         resto.textContent = texto.slice(i);
+        conferirAviso();
+        if (/\S/.test(texto[i - 1])) som.clique(); // sem som em espaços e quebras de linha
         if (i >= texto.length) return finalizar();
 
         const letra = texto[i - 1];
@@ -335,7 +390,8 @@
     return document.querySelector('[data-tela="' + nome + '"]');
   }
 
-  async function irParaTela(nome) {
+  // cobertura (opcional): efeito que termina com a tela preta e substitui o fade de saída
+  async function irParaTela(nome, cobertura) {
     const nova = secao(nome);
     const definicao = TELAS[nome];
     if (!nova || !definicao) {
@@ -347,17 +403,28 @@
     const definicaoAtual = estado.telaAtual ? TELAS[estado.telaAtual] : null;
     if (definicaoAtual && definicaoAtual.sair) definicaoAtual.sair();
     if (atual) {
+      atual.inert = true;
+      cobertura = cobertura || efeitos.falhaNaTroca(estado.telaAtual, nome);
+      if (cobertura) {
+        await cobertura();
+        atual.style.transition = "none"; // já está tudo preto: troca sem o fade
+      }
       atual.classList.remove("ativa");
       atual.setAttribute("aria-hidden", "true");
-      atual.inert = true;
-      await esperar(duracaoFade());
+      if (!cobertura) await esperar(duracaoFade());
     }
 
     document.documentElement.classList.toggle("bloqueado", definicao.bloquearScroll !== false);
     estado.telaAtual = nome;
+    botaoSom().hidden = nome === "carregamento" || nome === "camera";
     nova.inert = false;
     nova.removeAttribute("aria-hidden");
     nova.classList.add("ativa");
+    if (cobertura) {
+      void atual.offsetWidth;
+      atual.style.transition = "";
+      efeitos.revelar();
+    }
 
     await definicao.entrar(nova);
   }
@@ -375,14 +442,14 @@
   // ---------------------------------------------------------
   // Tela com um texto digitado e um botão que aparece no final.
   // obterTexto: função que devolve o texto; aoTocar: roda antes de avançar.
-  function telaTextoComBotao(obterTexto, aoTocar) {
+  function telaTextoComBotao(obterTexto, aoTocar, aviso) {
     return {
       async entrar(tela) {
         const botao = tela.querySelector('[data-acao="continuar"]');
         // Botão e linhas extras ([data-revelar]) aparecem quando o texto termina
         const revelar = [botao].concat(Array.from(tela.querySelectorAll("[data-revelar]")));
         revelar.forEach((el) => el.classList.add("oculto")); // telas reutilizadas começam sem eles
-        await digitar(tela.querySelector("[data-digitar]"), obterTexto());
+        await digitar(tela.querySelector("[data-digitar]"), obterTexto(), aviso);
         await esperar(CONFIG.tempos.pausaAntesBotao);
         revelar.forEach((el) => el.classList.remove("oculto"));
         botao.addEventListener(
@@ -397,6 +464,22 @@
         );
       },
     };
+  }
+
+  // Fim do carregamento: o celular só libera som depois de um toque
+  function esperarToqueParaEntrar(tela) {
+    const status = tela.querySelector(".carregamento-status");
+    const botao = tela.querySelector(".toque-entrar");
+    status.textContent = TEXTOS.carregamento.entrar;
+    status.classList.add("convite");
+    botao.hidden = false;
+    return new Promise((resolve) => {
+      botao.addEventListener("click", () => {
+        som.desbloquear();
+        som.iniciarMusica();
+        resolve();
+      }, { once: true });
+    });
   }
 
   function iniciarDesafio1() {
@@ -452,6 +535,7 @@
           requestAnimationFrame(quadro);
         })
           .then(() => esperar(CONFIG.tempos.pausaApos100))
+          .then(() => esperarToqueParaEntrar(tela))
           .then(proximaTela);
       },
     },
@@ -466,6 +550,7 @@
     mensagem1: {
       async entrar(tela) {
         await digitar(tela.querySelector("[data-digitar]"), TEXTOS.mensagem1);
+        efeitos.glitch(tela.querySelector(".digitado")); // acontece durante a pausa abaixo
         await esperar(CONFIG.tempos.pausaAposMensagem1);
         await proximaTela();
       },
@@ -480,7 +565,6 @@
         botao.addEventListener(
           "click",
           () => {
-            // Ponto certo para liberar áudio no futuro (primeiro toque do usuário).
             proximaTela();
           },
           { once: true }
@@ -526,7 +610,11 @@
       },
     },
 
-    aviso: telaComEtapa("aviso", telaTextoComBotao(() => comNome(TEXTOS.aviso.texto))),
+    aviso: telaComEtapa("aviso", telaTextoComBotao(
+      () => comNome(TEXTOS.aviso.texto),
+      null,
+      { frase: TEXTOS.aviso.fraseAlerta, acao: () => efeitos.pulsoVermelho() }
+    )),
     regra1: telaComEtapa("regra1", telaTextoComBotao(() => TEXTOS.regra1.texto)),
     regra2: telaComEtapa("regra2", telaTextoComBotao(() => TEXTOS.regra2.texto)),
     regra3: telaComEtapa("regra3", telaTextoComBotao(() => TEXTOS.regra3.texto, iniciarDesafio1)),
@@ -538,6 +626,7 @@
         cronometro.iniciar(async () => {
           telaLigada.soltar();
           progresso.salvar("tempoEsgotado");
+          if (efeitos.ativo("clarao")) return irParaTela("tempoEsgotado", efeitos.clarao);
           await esperar(CONFIG.tempos.pausaTempoZerado);
           await proximaTela();
         });
@@ -591,6 +680,7 @@
       },
       sair() {
         camera.parar();
+        som.retomar(); // o iPhone pode interromper o áudio enquanto a câmera está aberta
       },
     },
 
@@ -614,6 +704,8 @@
       return {
         entrar(tela) {
           prepararLocal(tela);
+          if (estado.acabouDeAcertar) efeitos.anelDeAcerto(tela.querySelector(".anel-acerto"));
+          estado.acabouDeAcertar = false;
           return base.entrar(tela);
         },
         sair() {
@@ -625,6 +717,8 @@
     // Final dos enigmas: parabéns + volta para o carro
     final: {
       async entrar(tela) {
+        som.baixarMusica();
+        efeitos.iniciarFaiscas();
         const titulo = tela.querySelector(".final-titulo");
         const texto = tela.querySelector(".final-texto");
         const botao = tela.querySelector('[data-acao="ver-registros"]');
@@ -1047,7 +1141,7 @@
     const palcoCarta = tela.querySelector(".palco-carta");
     palcoEnvelope.hidden = false;
     palcoEnvelope.classList.remove("saindo");
-    tela.querySelector(".envelope").classList.remove("abrindo");
+    tela.querySelector(".envelope").classList.remove("rachando", "abrindo");
     tela.querySelector('[data-acao="abrir-envelope"]').disabled = false;
     palcoCarta.hidden = true;
     palcoCarta.classList.remove("entrando");
@@ -1069,6 +1163,7 @@
       palcoEnvelope.classList.add("saindo");
       await esperar(duracaoFade() / 2);
     } else {
+      await efeitos.racharSelo(tela.querySelector(".envelope"));
       tela.querySelector(".envelope").classList.add("abrindo");
       const total = CONFIG.tempos.aberturaEnvelope;
       await esperar((total * 5) / 6);
@@ -1111,10 +1206,13 @@
     const tela = secao("enigma");
     if (botao.dataset.correta) {
       tela.querySelectorAll(".alternativa").forEach((b) => { b.disabled = true; });
+      efeitos.vibrar(30);
+      estado.acabouDeAcertar = true;
       irParaEtapa("enigma-" + (estado.enigmaAtual + 1) + "-correto", true);
       return;
     }
     botao.classList.add("errada");
+    efeitos.erro(tela.querySelector(".conteudo"));
     botao.disabled = true;
     const erro = tela.querySelector(".erro-enigma");
     erro.textContent = "";
@@ -1221,6 +1319,30 @@
     tela.querySelector(".galeria-vazia").hidden = total > 0;
   }
 
+  // ---------- Botão de som ----------
+  function botaoSom() {
+    return document.querySelector(".botao-som");
+  }
+
+  function mostrarEstadoSom() {
+    const botao = botaoSom();
+    const mudo = som.estaMudo();
+    botao.classList.toggle("mudo", mudo);
+    botao.setAttribute("aria-pressed", String(!mudo));
+    botao.setAttribute("aria-label", mudo ? TEXTOS.som.ligar : TEXTOS.som.desligar);
+  }
+
+  function configurarSom(primeiraTela) {
+    som.preparar(CONFIG.som);
+    mostrarEstadoSom();
+    botaoSom().addEventListener("click", () => {
+      som.alternarMudo();
+      mostrarEstadoSom();
+    });
+    // Voltou no meio do jogo: não há "Toque para entrar", o som volta no primeiro toque
+    if (primeiraTela !== CONFIG.sequencia[0]) som.retomarNoToque();
+  }
+
   // ---------- Toques da parte 3 (um único ouvinte para tudo) ----------
   function configurarParte3() {
     document.addEventListener("click", (e) => {
@@ -1309,6 +1431,7 @@
   // ---------------------------------------------------------
   async function iniciar() {
     preencherTextos();
+    efeitos.preparar(CONFIG.efeitos);
     document.querySelectorAll("[data-tela]").forEach((s) => { s.inert = true; });
     acompanharAreaVisivel();
     configurarParte3();
@@ -1321,7 +1444,9 @@
       await Promise.race([fontes, esperar(CONFIG.tempos.esperaFontes)]);
     }
 
-    irParaTela(telaInicial());
+    const primeiraTela = telaInicial();
+    configurarSom(primeiraTela);
+    irParaTela(primeiraTela);
   }
 
   // Decide onde começar: do início ou retomando o progresso salvo
@@ -1335,6 +1460,7 @@
     if (parametros.has("reset")) {
       progresso.apagar();
       fotosDB.apagarTudo();
+      som.esquecerEscolha();
       try { localStorage.removeItem(CHAVE_CAMERA); } catch (e) { /* nada */ }
       limparParametro("reset");
       return CONFIG.sequencia[0];

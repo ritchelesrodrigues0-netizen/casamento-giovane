@@ -15,7 +15,11 @@ A ideia é criar uma experiência de suspense: ela fica curiosa e um pouco tensa
   /
   ├── index.html
   ├── css/style.css
+  ├── audio/musica.mp3 # trilha de fundo (~1min56s, livre de direitos)
+  ├── img/locais/     # fotos dos lugares
   ├── js/app.js       # controle das telas e efeitos
+  ├── js/efeitos.js   # efeitos visuais (camadas, glitch, partículas)
+  ├── js/som.js       # música e barulho de digitação (Web Audio)
   └── js/textos.js    # TODOS os textos do site ficam aqui (inclusive o array ENIGMAS)
   ```
 - **Todos os textos devem ficar em `js/textos.js`**, para o cliente pedir mudanças de frase sem mexer na lógica.
@@ -27,7 +31,9 @@ A ideia é criar uma experiência de suspense: ela fica curiosa e um pouco tensa
 - Fundo preto, sem mais nada além do efeito.
 - Texto estilo sistema: *"Inicializando sistema..."*
 - Barra ou porcentagem subindo de 0% a 100%.
-- Duração: ~3 a 4 segundos. Avança sozinha.
+- Duração: ~3 a 4 segundos.
+- Em 100%, o texto vira **"Toque para entrar"** (piscando devagar; parado com `prefers-reduced-motion`) e a tela inteira vira um `<button>` (`.toque-entrar`). O toque libera o áudio, inicia a música e segue para a Tela 2. É necessário porque o celular só libera som depois de um toque.
+- Ao reabrir com progresso salvo, essa tela não aparece.
 
 ### Tela 2: Suspense
 - Tela preta com **três pontinhos piscando** no centro (● ● ●).
@@ -72,7 +78,7 @@ A ideia é criar uma experiência de suspense: ela fica curiosa e um pouco tensa
 - A ampulheta é o único elemento ilustrativo do site.
 
 ### Tela 11: Tempo esgotado
-- Ao zerar, a ampulheta para (toda a areia embaixo) e, em seguida: "O tempo acabou." / "Um carro está à sua espera lá fora."
+- Ao zerar, a ampulheta para (toda a areia embaixo), a tela dá um clarão e volta escura já nesta tela (sem o efeito, há uma pausa de 2 s e o fade normal): "O tempo acabou." / "Um carro está à sua espera lá fora."
 - Botão **[ Próximo desafio ]** → Registro no carro. (A antiga Tela 12 provisória foi removida; quem tinha a etapa `aguarde` salva vai para o registro no carro.)
 
 ## Parte 3: registro no carro e segundo desafio
@@ -116,6 +122,42 @@ A ideia é criar uma experiência de suspense: ela fica curiosa e um pouco tensa
 - **Salvar na galeria:** `navigator.share({ files })` quando `canShare` aceitar (iPhone: "Salvar imagem"); senão, link `download` (`tributo-enigma-3.jpg`). Cancelar o compartilhar não mostra erro.
 - Cada foto fica no **IndexedDB** (chaves `carro`, `enigma-1` ... `enigma-6`; tirar de novo substitui), guardada como `{ tipo, dados: ArrayBuffer }` e não como Blob (o Safari do iPhone pode falhar sem aviso ao guardar Blob). Também fica uma cópia na memória durante a visita. Se o IndexedDB falhar, o fluxo segue e a galeria mostra só as fotos da visita atual.
 
+## Som (`js/som.js`, Web Audio)
+- Volumes e fades ficam em `CONFIG.som` (`js/app.js`): `volumeMusica` 0.15, `volumeFinal` 0.10 (tela "Parabéns"), `volumeClique` 0.25. No iPhone `audio.volume` não funciona, por isso `GainNode`.
+- API: `som.desbloquear()`, `iniciarMusica()`, `pausar()`, `retomar()`, `clique()`, `alternarMudo()` (e `pararClique()`, `baixarMusica()`, `retomarNoToque()`, `estaMudo()`).
+- **Música:** `audio/musica.mp3` em loop, fade-in de 2 s, crossfade de 1,5 s. A faixa começa e termina quase em silêncio, então a emenda pula essas pontas (`cortarInicio`, `cortarFim`). Se trocar a música, rever esses dois valores.
+- Pausa com a página oculta (`visibilitychange`) e volta com fade. Se o navegador exigir um toque, volta no próximo toque; o mesmo vale ao reabrir com progresso salvo. Ao sair da câmera, `som.retomar()`.
+- **Digitação:** clique gerado por código (ruído + filtro passa-banda, ~30–40 ms, variação aleatória) dentro de `digitar()`. Sem som em espaços e quebras de linha, no máximo um a cada 35 ms, e para na hora quando ela toca para completar o texto.
+- **Botão de som** (`.botao-som`): fixo no canto superior direito, 48×48px, liga e desliga tudo. Escondido no carregamento e na câmera. A escolha fica no `localStorage` (`pedido-som-mudo`); `?reset=1` também a apaga.
+- `navigator.audioSession.type = "playback"`: no iPhone (iOS 17+), toca mesmo com a chave lateral no silencioso.
+- Sem suporte a áudio ou sem o arquivo, o site funciona igual, só sem som.
+
+## Efeitos visuais (`js/efeitos.js`)
+Camadas por cima do que já existe: sutis no geral, fortes só nos momentos-chave. Cada efeito tem `ligado` e `intensidade` em `CONFIG.efeitos` (`js/app.js`). Estilos na seção "Efeitos" do CSS.
+
+| Efeito (chave) | Onde aparece |
+|---|---|
+| `granulado`, `vinheta` | todo o site (camadas fixas) |
+| `cursor` | bloco dourado no fim do texto, em toda digitação; pisca mais 1 s e some (some na hora se ela tocar) |
+| `falhaEnergia` | só nestas trocas (`TROCAS_COM_FALHA`): pontinhos → mensagem 1, mensagem 2 → cadastro, regra 3 → cronômetro, tempo esgotado → registro no carro, 6º enigma → Parabéns |
+| `monitor` | carregamento e "Toque para entrar" |
+| `glitch` | primeira frase da mensagem 1, depois de digitada |
+| `pulsoVermelho` | Tela 6, quando `TEXTOS.aviso.fraseAlerta` começa a ser digitada (se mudar o texto do aviso, conferir essa frase) |
+| `areia` | grãos em canvas no fio da ampulheta; o nível da areia continua vindo do tempo real |
+| `batimento` | alerta final do cronômetro; dobra no último minuto (ou último terço, se o alerta for curto) |
+| `clarao` | quando o tempo zera |
+| `selo` | rachaduras (~300 ms) antes de o envelope abrir |
+| `tremorErro`, `vibracao` | resposta errada; a vibração não existe no iPhone |
+| `anelAcerto`, `vibracao` | resposta certa (não repete ao reabrir a página) |
+| `faiscas` | atrás do texto de Parabéns |
+
+Regras:
+- **Movimento reduzido:** ficam só `vinheta`, `monitor` (linhas paradas) e `vibracao`. As trocas de tela usam o fade simples.
+- **Desempenho:** animações CSS só com `transform` e `opacity` (exceção: o traço das rachaduras). O ruído é gerado uma única vez. Os canvas rodam a ~30 quadros por segundo e param com a página oculta ou fora da tela deles.
+- **Segurança:** nada pisca mais de 3 vezes por segundo; clarão com opacidade máxima 0.7 (limitada no código) e ~130 ms.
+- Camadas com `pointer-events: none` e `aria-hidden="true"`. O glitch mexe só no texto visual, não no texto dos leitores de tela.
+- Se um efeito falhar, o site segue sem ele.
+
 ## Progresso salvo (parte 3)
 - `localStorage` (chave única `pedido-progresso`) guarda `{ etapa, nome, termino, duracao, alerta }`. Etapas: `aviso`, `regra1`–`regra3` (depois do cadastro), `desafio1`, `tempoEsgotado`, `registro-carro`, `enigmas`, `enigma-N-envelope`, `enigma-N-correto`, `enigma-N-foto`, `final`.
 - **Só `?reset=1` apaga o progresso.** Os parâmetros de teste (`teste`, `duracao`, `etapa`) podem mudar a duração ou a etapa inicial, mas usam a mesma chave: reabrir a URL sem eles continua de onde parou. A duração e o alerta do desafio iniciado ficam salvos, então o cronômetro continua certo mesmo sem `?teste=1`.
@@ -132,7 +174,7 @@ A ideia é criar uma experiência de suspense: ela fica curiosa e um pouco tensa
 ## Modo de teste
 - `?teste=1`: cronômetro de 2 minutos, alerta nos últimos 30 segundos (mesma chave de progresso do link normal).
 - `?teste=1&duracao=30`: cronômetro com a duração em segundos (aqui, 30 s), alerta no último terço. Só vale junto com `teste=1` e só no momento de iniciar o desafio.
-- `?reset=1`: apaga o progresso salvo (e as fotos guardadas) e volta ao início (pode combinar: `?teste=1&reset=1`). É o **único** parâmetro que apaga; não deixar `reset=1` num link que a pessoa vai reabrir para continuar.
+- `?reset=1`: apaga o progresso salvo (e as fotos guardadas e a escolha do botão de som) e volta ao início (pode combinar: `?teste=1&reset=1`). É o **único** parâmetro que apaga; não deixar `reset=1` num link que a pessoa vai reabrir para continuar.
 - `?etapa=enigmas`: vai direto para o início dos enigmas (nome "Teste" se não houver nome salvo). `?etapa=enigma-4`: vai direto para um enigma. `?etapa=carro`: registro no carro.
 - Duração e alerta ficam em `CONFIG.duracaoDesafio1` e `CONFIG.alertaFinal` (em `js/app.js`).
 
@@ -165,7 +207,7 @@ O site deve ser pensado **primeiro para celular**. Telas maiores são ajuste sec
 ### Comportamento
 - Nada pode depender de hover/mouse. Tudo deve funcionar com toque.
 - **Bloquear scroll** durante a introdução (telas 1 a 4).
-- Se houver som no futuro: só tocar **depois de um toque do usuário** (o botão "Aceitar o desafio" serve para liberar o áudio).
+- Som só toca **depois de um toque do usuário** (ver "Som").
 - Pensado para **modo retrato**. Opcional: aviso "gire o celular" no modo paisagem.
 
 ## Testes

@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0c0b0a">
   <meta name="robots" content="noindex">
   <title>Sistema</title>
+  <link rel="icon" href="data:,">
 
   <!-- Fundo escuro antes de qualquer CSS externo carregar: evita flash branco -->
   <style>html,body{background:#0c0b0a;color:#ebe4d6;margin:0}</style>
@@ -20,13 +21,16 @@
 
     <!-- Tela 1: Carregamento -->
     <section class="tela" data-tela="carregamento" aria-hidden="true">
+      <div class="monitor" aria-hidden="true"><div class="monitor-faixa"></div></div>
       <div class="conteudo">
-        <p class="texto-sistema" data-texto="carregamento.status"></p>
+        <p class="texto-sistema carregamento-status" data-texto="carregamento.status"></p>
         <div class="progresso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="progresso-barra"><div class="progresso-preenchido"></div></div>
           <span class="progresso-numero" aria-hidden="true">0%</span>
         </div>
       </div>
+      <!-- Aparece em 100%: a tela inteira vira botão (o primeiro toque libera o som) -->
+      <button type="button" class="toque-entrar" data-texto-aria="carregamento.entrar" hidden></button>
     </section>
 
     <!-- Tela 2: Suspense -->
@@ -120,6 +124,7 @@
         <h2 class="titulo-pequeno" data-texto="desafio1.titulo"></h2>
         <p class="texto-mensagem" data-digitar></p>
 
+        <div class="ampulheta-caixa">
         <svg class="ampulheta" viewBox="0 0 100 160" aria-hidden="true" focusable="false">
           <defs>
             <clipPath id="clip-vidro">
@@ -135,6 +140,8 @@
           <line class="moldura" x1="16" y1="12" x2="84" y2="12"/>
           <line class="moldura" x1="16" y1="148" x2="84" y2="148"/>
         </svg>
+        <canvas class="ampulheta-graos" aria-hidden="true"></canvas>
+        </div>
 
         <div class="tempo" role="timer">
           <span class="sr-only" data-texto="desafio1.rotuloTempo"></span>
@@ -234,7 +241,14 @@
             <svg class="env-aba" viewBox="0 0 300 120" preserveAspectRatio="none">
               <path d="M1 1 L150 118 L299 1 Z"/>
             </svg>
-            <div class="env-selo"></div>
+            <div class="env-selo">
+              <svg class="env-rachaduras" viewBox="0 0 40 40">
+                <path pathLength="1" d="M20 20 L15 14 L16 9 L11 2"/>
+                <path pathLength="1" d="M20 20 L26 16 L29 10 L36 7"/>
+                <path pathLength="1" d="M20 20 L24 26 L22 32 L27 39"/>
+                <path pathLength="1" d="M20 20 L12 23 L8 21 L1 26"/>
+              </svg>
+            </div>
           </div>
           <button type="button" class="botao" data-acao="abrir-envelope" data-texto="enigma.abrirEnvelope"></button>
         </div>
@@ -257,6 +271,7 @@
             <circle cx="24" cy="24" r="22"/>
             <path d="M14 24.5 L21 31.5 L34 17"/>
           </svg>
+          <span class="anel-acerto" aria-hidden="true"></span>
           <h2 class="titulo-pequeno" data-texto="correto.titulo"></h2>
         </div>
         <p class="texto-mensagem correto-instrucao" data-digitar></p>
@@ -273,6 +288,7 @@
 
     <!-- Final dos enigmas -->
     <section class="tela" data-tela="final" aria-hidden="true">
+      <canvas class="final-faiscas" aria-hidden="true"></canvas>
       <div class="conteudo">
         <h2 class="titulo final-titulo"></h2>
         <p class="texto-mensagem final-texto" data-digitar></p>
@@ -292,6 +308,15 @@
 
   </main>
 
+  <!-- Som: liga e desliga música e digitação (escondido no carregamento e na câmera) -->
+  <button type="button" class="botao-som" aria-pressed="true" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z"/>
+      <path class="som-ondas" d="M15 9.5 A3.5 3.5 0 0 1 15 14.5 M17.5 7 A7 7 0 0 1 17.5 17"/>
+      <path class="som-corte" d="M15.5 9.5 L20.5 14.5 M20.5 9.5 L15.5 14.5"/>
+    </svg>
+  </button>
+
   <!-- Foto do local em tela cheia (para mostrar ao motorista) -->
   <dialog class="visor" aria-labelledby="visor-nome">
     <div class="visor-caixa">
@@ -306,6 +331,8 @@
   </div>
 
   <script src="js/textos.js"></script>
+  <script src="js/som.js"></script>
+  <script src="js/efeitos.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
